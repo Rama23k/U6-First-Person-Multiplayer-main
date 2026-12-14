@@ -1,0 +1,101 @@
+
+# ==========================================
+# UNITY PROJECT - GITIGNORE
+# ==========================================
+
+# Unity generated folders
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/.utmp/
+
+# Memory captures and recordings
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# IDE folders
+.vs/
+.vscode/
+.gradle/
+.consulo/
+.idea/
+
+# Visual Studio generated files
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.DotSettings.user
+
+# Unity generated metadata and crash files
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+mono_crash.*
+
+# Logs
+*.log
+
+# Blender backup files
+*.blend1
+*.blend1.meta
+
+# Build files
+*.apk
+*.aab
+*.app
+*.unitypackage
+*.unitypackage.meta
+
+# Exported objects
+ExportedObj/
+
+# Addressables
+/ServerData
+/[Aa]ssets/StreamingAssets/aa*
+/[Aa]ssets/AddressableAssetsData/link.xml*
+/[Aa]ssets/Addressables_Temp*
+/[Aa]ssets/AddressableAssetsData/*/*.bin*
+
+# Visual Scripting generated files
+/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Flow/UnitOptions.db
+/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Flow/UnitOptions.db.meta
+/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers
+/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers.meta
+
+# Test generated scenes
+/[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+/[Aa]ssets/[Ss]ceneDependencyCache*
+
+# AI tooling
+/AI/
+
+# Generated assets
+/[Gg]eneratedAssets/
+
+# EXE folder
+/EXE/
+
+# Other generated folders
+/p1/
+
+# ==========================================
+# END
+# ==========================================
+/U6-First-Person-Multiplayer-main/
