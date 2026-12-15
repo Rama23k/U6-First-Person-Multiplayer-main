@@ -9,7 +9,7 @@ Players take on two different roles: Human and Robot. Each character has unique 
 
 ### Required Software
 - Unity Hub
-- Unity Editor: [Insert exact Unity version]
+- Unity Editor: [ Unity 6.3 LTS (6000.3.5f2)]
 - Operating System: Windows 10/11 (64-bit)
 - Internet connection for multiplayer features
 
