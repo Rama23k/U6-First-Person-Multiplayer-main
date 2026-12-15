@@ -55,7 +55,7 @@ Both players must communicate and share information to solve the laboratory puzz
 - Jump: Space
 - Sprint: Shift
 - Crouch: Ctrl
-- Interact: [Insert assigned key]
+- Interact: E
 
 ### Robot
 - Move: WASD
@@ -63,10 +63,10 @@ Both players must communicate and share information to solve the laboratory puzz
 - Jump: Space
 - Sprint: Shift
 - Fly: F
-- Slam: [Insert assigned key]
-- Interact: [Insert assigned key]
+- - Scan Area: Q
+- Interact: E
 
-*Note: Update the controls above to match the actual Input Actions configured in the project.*
+
 
 ## Multiplayer Setup
 
@@ -85,4 +85,7 @@ Both players must communicate and share information to solve the laboratory puzz
 - Robot activation sequence.
 
 ## Credits
-Developed as a cooperative multiplayer game project.
+Developed by:
+- Rama Kalbona
+- Haya Abuzant
+- Roaa Aboalez
