@@ -1,5 +1,7 @@
+
 using System.Collections;
 using TMPro;
+using Unity.Netcode;
 using UnityEngine;
 
 public class RobotActivationSequence : MonoBehaviour
@@ -18,67 +20,103 @@ public class RobotActivationSequence : MonoBehaviour
 
     private PlayerMovement playerMovement;
     private PlayerInteraction playerInteraction;
+    private PlayerRole playerRole;
 
     private bool activationStarted;
     private bool finishRequested;
     private bool interactionWasEnabled;
+    private bool interactionStateSaved;
+    private bool isLocalRobot;
 
     private void Awake()
     {
-        playerMovement = GetComponent<PlayerMovement>();
-        playerInteraction = GetComponent<PlayerInteraction>();
+        playerMovement = GetComponentInParent<PlayerMovement>();
+        playerInteraction = GetComponentInParent<PlayerInteraction>();
+        playerRole = GetComponentInParent<PlayerRole>();
 
-        // Hide the activation screen at the beginning.
+        if (playerMovement == null)
+            playerMovement = GetComponentInChildren<PlayerMovement>(true);
+
+        if (playerInteraction == null)
+            playerInteraction = GetComponentInChildren<PlayerInteraction>(true);
+
+        if (playerRole == null)
+            playerRole = GetComponentInParent<PlayerRole>();
+
         if (activationCanvasGroup != null)
         {
             activationCanvasGroup.alpha = 0f;
             activationCanvasGroup.interactable = false;
             activationCanvasGroup.blocksRaycasts = false;
-
-            activationCanvasGroup.gameObject.SetActive(false);
         }
     }
 
-    // Called when Puzzle 01 is solved.
-    public void BeginActivation()
+    private IEnumerator Start()
     {
-        if (activationStarted)
-            return;
+        while (playerRole == null)
+            yield return null;
 
-        activationStarted = true;
+        while (!playerRole.IsSpawned)
+            yield return null;
 
-        if (playerMovement == null)
-            playerMovement = GetComponent<PlayerMovement>();
+        if (!playerRole.IsOwner)
+            yield break;
 
-        if (playerInteraction == null)
-            playerInteraction = GetComponent<PlayerInteraction>();
+        while (playerRole.CurrentRole.Value == PlayerRole.Role.None)
+            yield return null;
 
-        // Lock Robot movement and camera.
+        if (!playerRole.IsRobot)
+            yield break;
+
+        isLocalRobot = true;
+
+        LockRobot();
+
+        if (activationCanvasGroup != null)
+        {
+            activationCanvasGroup.gameObject.SetActive(true);
+            activationCanvasGroup.alpha = 1f;
+            activationCanvasGroup.interactable = false;
+            activationCanvasGroup.blocksRaycasts = true;
+        }
+
+        Debug.Log("LOCAL ROBOT LOCKED - BLACK SCREEN!");
+    }
+
+    private void LockRobot()
+    {
         if (playerMovement != null)
             playerMovement.SetActivationLocked(true);
 
-        // Temporarily disable interactions.
         if (playerInteraction != null)
         {
-            interactionWasEnabled = playerInteraction.enabled;
+            if (!interactionStateSaved)
+            {
+                interactionWasEnabled = playerInteraction.enabled;
+                interactionStateSaved = true;
+            }
+
             playerInteraction.enabled = false;
         }
+    }
 
-        // Show black screen.
+    public void BeginActivation()
+    {
+        if (activationStarted || !isLocalRobot)
+            return;
+
+        activationStarted = true;
+        finishRequested = false;
+
+        LockRobot();
+
         if (activationCanvasGroup != null)
         {
             activationCanvasGroup.gameObject.SetActive(true);
             activationCanvasGroup.alpha = 1f;
             activationCanvasGroup.blocksRaycasts = true;
         }
-        else
-        {
-            Debug.LogWarning(
-                "RobotActivationSequence: CanvasGroup is not assigned!"
-            );
-        }
 
-        // Play boot sound.
         if (bootAudio != null)
             bootAudio.Play();
 
@@ -90,43 +128,41 @@ public class RobotActivationSequence : MonoBehaviour
     private IEnumerator BootSequence()
     {
         SetStatus("SYSTEM OFFLINE");
-
         yield return new WaitForSeconds(messageDuration);
 
         SetStatus("POWER RESTORED");
-
         yield return new WaitForSeconds(messageDuration);
 
         SetStatus("BOOTING...");
-
         yield return new WaitForSeconds(messageDuration);
 
         SetStatus("CAMERA INITIALIZING...");
-
         yield return new WaitForSeconds(messageDuration);
 
-        // Wait until the Pod door has finished opening.
         while (!finishRequested)
             yield return null;
 
         SetStatus("SYSTEM ONLINE");
-
         yield return new WaitForSeconds(finalMessageDuration);
 
         yield return StartCoroutine(FadeOutScreen());
 
-        // Restore player control.
         if (playerMovement != null)
             playerMovement.SetActivationLocked(false);
 
-        if (playerInteraction != null && interactionWasEnabled)
-            playerInteraction.enabled = true;
+        if (playerInteraction != null && interactionStateSaved)
+            playerInteraction.enabled = interactionWasEnabled;
+
+        activationStarted = false;
 
         Debug.Log("ROBOT ACTIVATION COMPLETED!");
     }
 
     public void FinishActivation()
     {
+        if (!activationStarted)
+            return;
+
         finishRequested = true;
     }
 
@@ -160,7 +196,6 @@ public class RobotActivationSequence : MonoBehaviour
 
         activationCanvasGroup.alpha = 0f;
         activationCanvasGroup.blocksRaycasts = false;
-
         activationCanvasGroup.gameObject.SetActive(false);
     }
 }

@@ -1,8 +1,8 @@
 
 using System.Collections;
+using TMPro;
 using Unity.Netcode;
 using UnityEngine;
-using TMPro;
 
 public class Puzzle01Manager : NetworkBehaviour
 {
@@ -22,17 +22,19 @@ public class Puzzle01Manager : NetworkBehaviour
         SystemType.System
     };
 
-    [Header("Exit Door")]
-    [SerializeField]
-    private DoorMover exitDoor;
+    [Header("Exit Doors")]
+    [SerializeField] private DoorMover exitDoor;
+    [SerializeField] private DoorMover exitDoorSecond;
 
     [Header("Visual Feedback")]
     [SerializeField] private GameObject powerLight;
     [SerializeField] private GameObject coolingLight;
     [SerializeField] private GameObject systemLight;
 
-    [Header("Robot Pod - Single Door")]
-    [SerializeField] private Transform podDoor;
+    [Header("Robot Pod - Two Doors")]
+    [SerializeField] private Transform podDoorLeft;
+    [SerializeField] private Transform podDoorRight;
+
     [SerializeField] private float podDoorOpenAngle = 100f;
     [SerializeField] private float podDoorSpeed = 100f;
 
@@ -47,6 +49,7 @@ public class Puzzle01Manager : NetworkBehaviour
     [SerializeField] private Material cctvOffMaterial;
     [SerializeField] private Material cctvLiveMaterial;
     [SerializeField] private TMP_Text cctvStatusText;
+
     [SerializeField] private float connectingDuration = 2f;
     [SerializeField] private float establishedDuration = 1.5f;
 
@@ -70,8 +73,11 @@ public class Puzzle01Manager : NetworkBehaviour
     public bool IsSolved => puzzleSolved.Value;
     public int CurrentStep => currentStep.Value;
 
-    private Quaternion doorClosedRotation;
-    private Quaternion doorOpenRotation;
+    private Quaternion leftClosedRotation;
+    private Quaternion rightClosedRotation;
+
+    private Quaternion leftOpenRotation;
+    private Quaternion rightOpenRotation;
 
     private bool activationSequenceStarted;
     private bool activationFinished;
@@ -80,12 +86,21 @@ public class Puzzle01Manager : NetworkBehaviour
 
     private void Awake()
     {
-        if (podDoor != null)
+        if (podDoorLeft != null)
         {
-            doorClosedRotation = podDoor.localRotation;
+            leftClosedRotation = podDoorLeft.localRotation;
 
-            doorOpenRotation =
-                doorClosedRotation *
+            leftOpenRotation =
+                leftClosedRotation *
+                Quaternion.Euler(0f, -podDoorOpenAngle, 0f);
+        }
+
+        if (podDoorRight != null)
+        {
+            rightClosedRotation = podDoorRight.localRotation;
+
+            rightOpenRotation =
+                rightClosedRotation *
                 Quaternion.Euler(0f, podDoorOpenAngle, 0f);
         }
 
@@ -231,10 +246,8 @@ public class Puzzle01Manager : NetworkBehaviour
     {
         Debug.Log("SYSTEM ACTIVATION STARTED!");
 
-        // Start the activation sequence for the local Robot player.
         StartCoroutine(FindLocalRobotActivation());
 
-        // Turn on activation lights.
         if (robotActivationLights != null)
         {
             foreach (GameObject lightObject in robotActivationLights)
@@ -244,27 +257,23 @@ public class Puzzle01Manager : NetworkBehaviour
             }
         }
 
-        // Play activation particle effect.
         if (activationEffect != null)
             activationEffect.Play();
 
-        // Play activation sound.
         if (activationAudio != null)
             activationAudio.Play();
 
-        // Start CCTV connection.
         yield return StartCoroutine(ActivateCCTV());
 
-        // Wait before opening Pod.
         yield return new WaitForSeconds(
             Mathf.Max(0f, delayBeforePodOpens)
         );
 
-        // Open Pod door.
         yield return StartCoroutine(OpenPodDoor());
 
-        // Finish Robot activation after the Pod opens.
         FinishLocalRobotActivation();
+
+        activationFinished = true;
 
         Debug.Log("ROBOT POD OPENED!");
         Debug.Log("CCTV IS ACTIVE!");
@@ -292,7 +301,6 @@ public class Puzzle01Manager : NetworkBehaviour
                 if (role == null)
                     continue;
 
-                // Only the locally owned Robot should activate.
                 if (!role.IsOwner || !role.IsRobot)
                     continue;
 
@@ -400,15 +408,15 @@ public class Puzzle01Manager : NetworkBehaviour
     }
 
     // ==========================================
-    // OPEN POD DOOR
+    // OPEN BOTH POD DOORS
     // ==========================================
 
     private IEnumerator OpenPodDoor()
     {
-        if (podDoor == null)
+        if (podDoorLeft == null || podDoorRight == null)
         {
             Debug.LogWarning(
-                "Puzzle01Manager: Pod Door is not assigned!"
+                "Puzzle01Manager: One or both Pod doors are not assigned!"
             );
 
             yield break;
@@ -416,25 +424,40 @@ public class Puzzle01Manager : NetworkBehaviour
 
         float speed = Mathf.Max(0.01f, podDoorSpeed);
 
-        while (Quaternion.Angle(
-            podDoor.localRotation,
-            doorOpenRotation
-        ) > 0.1f)
+        while (
+            Quaternion.Angle(
+                podDoorLeft.localRotation,
+                leftOpenRotation
+            ) > 0.1f ||
+            Quaternion.Angle(
+                podDoorRight.localRotation,
+                rightOpenRotation
+            ) > 0.1f
+        )
         {
-            podDoor.localRotation = Quaternion.RotateTowards(
-                podDoor.localRotation,
-                doorOpenRotation,
-                speed * Time.deltaTime
-            );
+            podDoorLeft.localRotation =
+                Quaternion.RotateTowards(
+                    podDoorLeft.localRotation,
+                    leftOpenRotation,
+                    speed * Time.deltaTime
+                );
+
+            podDoorRight.localRotation =
+                Quaternion.RotateTowards(
+                    podDoorRight.localRotation,
+                    rightOpenRotation,
+                    speed * Time.deltaTime
+                );
 
             yield return null;
         }
 
-        podDoor.localRotation = doorOpenRotation;
+        podDoorLeft.localRotation = leftOpenRotation;
+        podDoorRight.localRotation = rightOpenRotation;
     }
 
     // ==========================================
-    // OPEN EXIT DOOR
+    // OPEN BOTH EXIT DOORS
     // ==========================================
 
     private void OpenExitDoor()
@@ -442,15 +465,14 @@ public class Puzzle01Manager : NetworkBehaviour
         if (!IsServer)
             return;
 
-        if (exitDoor == null)
-        {
-            Debug.LogWarning(
-                "Puzzle01Manager: Exit Door is not assigned!"
-            );
+        if (exitDoor != null)
+            exitDoor.OpenDoor();
+        else
+            Debug.LogWarning("First Exit Door is not assigned!");
 
-            return;
-        }
-
-        exitDoor.OpenDoor();
+        if (exitDoorSecond != null)
+            exitDoorSecond.OpenDoor();
+        else
+            Debug.LogWarning("Second Exit Door is not assigned!");
     }
 }
