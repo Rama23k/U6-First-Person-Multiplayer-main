@@ -17,14 +17,6 @@ public class PlayerInteraction : NetworkBehaviour
     [SerializeField]
     private float _pickupConfirmationTimeout = 2f;
 
-    [Header("Control Button Hold")]
-    [SerializeField]
-    private bool _enableControlButtonHold = true;
-
-    private ControlButton _holdingControlButton;
-    private float _controlButtonHoldTimer;
-    private bool _controlButtonHoldCompleted;
-
     private PlayerMovement _movement;
     private PlayerInput _playerInput;
     private InteractionPromptUI _promptUI;
@@ -103,7 +95,6 @@ public class PlayerInteraction : NetworkBehaviour
         if (IsOwner)
         {
             _rotateAction?.Disable();
-            ResetControlButtonHold();
 
             if (_promptUI != null)
                 _promptUI.Hide();
@@ -118,7 +109,6 @@ public class PlayerInteraction : NetworkBehaviour
             return;
 
         UpdateHeldItemState();
-        HandleControlButtonHold();
         HandleInteraction();
         HandleItemRotation();
         UpdatePrompt();
@@ -210,90 +200,7 @@ public class PlayerInteraction : NetworkBehaviour
             return;
         }
 
-        // Control buttons are handled by the hold interaction below.
-        if (GetLookedAtControlButton() != null)
-            return;
-
         TryInteract();
-    }
-
-    // ==========================================
-    // CONTROL BUTTON HOLD INTERACTION
-    // ==========================================
-
-    private void HandleControlButtonHold()
-    {
-        if (!_enableControlButtonHold ||
-            _movement == null ||
-            _interactAction == null ||
-            _heldItem != null)
-        {
-            ResetControlButtonHold();
-            return;
-        }
-
-        ControlButton targetButton = GetLookedAtControlButton();
-
-        if (targetButton != _holdingControlButton)
-        {
-            ResetControlButtonHold();
-            _holdingControlButton = targetButton;
-        }
-
-        if (_holdingControlButton == null)
-            return;
-
-        if (!_interactAction.IsPressed())
-        {
-            _controlButtonHoldTimer = 0f;
-            _controlButtonHoldCompleted = false;
-            _holdingControlButton.SetHoldProgress(0f);
-            return;
-        }
-
-        if (_controlButtonHoldCompleted)
-            return;
-
-        _controlButtonHoldTimer += Time.deltaTime;
-
-        float duration = Mathf.Max(0.01f, _holdingControlButton.HoldDuration);
-        float progress = Mathf.Clamp01(_controlButtonHoldTimer / duration);
-
-        _holdingControlButton.SetHoldProgress(progress);
-
-        if (progress >= 1f)
-        {
-            _controlButtonHoldCompleted = true;
-            _holdingControlButton.Interact();
-
-            Debug.Log("[INTERACT] Control button hold completed!");
-        }
-    }
-
-    private ControlButton GetLookedAtControlButton()
-    {
-        if (_movement == null)
-            return null;
-
-        if (!Physics.Raycast(
-            _movement.InteractRay,
-            out RaycastHit hit,
-            _movement.InteractRange))
-        {
-            return null;
-        }
-
-        return hit.collider.GetComponentInParent<ControlButton>();
-    }
-
-    private void ResetControlButtonHold()
-    {
-        if (_holdingControlButton != null)
-            _holdingControlButton.SetHoldProgress(0f);
-
-        _holdingControlButton = null;
-        _controlButtonHoldTimer = 0f;
-        _controlButtonHoldCompleted = false;
     }
 
     // ==========================================
@@ -311,6 +218,36 @@ public class PlayerInteraction : NetworkBehaviour
             _movement.InteractRange))
         {
             return false;
+        }
+
+        // Puzzle Assembly Table
+        PuzzleAssemblyTable puzzleTable =
+            hit.collider.GetComponentInParent<PuzzleAssemblyTable>();
+
+        if (puzzleTable != null)
+        {
+            puzzleTable.Interact(this);
+            return true;
+        }
+
+        // Interactive Drawer
+        InteractiveDrawer drawer =
+            hit.collider.GetComponentInParent<InteractiveDrawer>();
+
+        if (drawer != null)
+        {
+            drawer.Interact();
+            return true;
+        }
+
+        // Interactive Cabinet
+        InteractiveCabinet interactiveCabinet =
+            hit.collider.GetComponentInParent<InteractiveCabinet>();
+
+        if (interactiveCabinet != null)
+        {
+            interactiveCabinet.Interact();
+            return true;
         }
 
         // Flooding Room Valve
@@ -403,6 +340,26 @@ public class PlayerInteraction : NetworkBehaviour
             hit.collider.name
         );
 
+        // Interactive Drawer
+        InteractiveDrawer drawer =
+            hit.collider.GetComponentInParent<InteractiveDrawer>();
+
+        if (drawer != null)
+        {
+            drawer.Interact();
+            return;
+        }
+
+        // Interactive Cabinet
+        InteractiveCabinet interactiveCabinet =
+            hit.collider.GetComponentInParent<InteractiveCabinet>();
+
+        if (interactiveCabinet != null)
+        {
+            interactiveCabinet.Interact();
+            return;
+        }
+
         // Flooding Room Valve
         FloodValve valve =
             hit.collider.GetComponentInParent<FloodValve>();
@@ -424,6 +381,16 @@ public class PlayerInteraction : NetworkBehaviour
         if (cardReader != null)
         {
             Debug.Log("Requires access card.");
+            return;
+        }
+
+        // Control Button
+        ControlButton controlButton =
+            hit.collider.GetComponentInParent<ControlButton>();
+
+        if (controlButton != null)
+        {
+            controlButton.Interact();
             return;
         }
 
@@ -614,6 +581,38 @@ public class PlayerInteraction : NetworkBehaviour
 
             if (hasHit)
             {
+                // Puzzle Assembly Table
+                PuzzleAssemblyTable puzzleTable =
+                    hit.collider.GetComponentInParent<PuzzleAssemblyTable>();
+
+                if (puzzleTable != null)
+                {
+                    if (puzzleTable.IsCompleted)
+                        return "Puzzle completed";
+
+                    return _heldItem.GetComponent<PuzzlePaperPiece>() != null
+                        ? "Place puzzle piece"
+                        : "Requires puzzle paper";
+                }
+
+                // Interactive Drawer
+                InteractiveDrawer drawer =
+                    hit.collider.GetComponentInParent<InteractiveDrawer>();
+
+                if (drawer != null)
+                    return drawer.IsOpen
+                        ? "Close drawer"
+                        : "Open drawer";
+
+                // Interactive Cabinet
+                InteractiveCabinet heldCabinet =
+                    hit.collider.GetComponentInParent<InteractiveCabinet>();
+
+                if (heldCabinet != null)
+                    return heldCabinet.IsOpen
+                        ? "Close cabinet"
+                        : "Open cabinet";
+
                 // Flood Valve
                 FloodValve valve =
                     hit.collider.GetComponentInParent<FloodValve>();
@@ -653,6 +652,24 @@ public class PlayerInteraction : NetworkBehaviour
         if (!hasHit)
             return null;
 
+        // Interactive Drawer
+        InteractiveDrawer targetDrawer =
+            hit.collider.GetComponentInParent<InteractiveDrawer>();
+
+        if (targetDrawer != null)
+            return targetDrawer.IsOpen
+                ? "Close drawer"
+                : "Open drawer";
+
+        // Interactive Cabinet
+        InteractiveCabinet targetCabinet =
+            hit.collider.GetComponentInParent<InteractiveCabinet>();
+
+        if (targetCabinet != null)
+            return targetCabinet.IsOpen
+                ? "Close cabinet"
+                : "Open cabinet";
+
         // Flood Valve
         FloodValve floodValve =
             hit.collider.GetComponentInParent<FloodValve>();
@@ -666,7 +683,7 @@ public class PlayerInteraction : NetworkBehaviour
 
         // Control Button
         if (hit.collider.GetComponentInParent<ControlButton>() != null)
-            return "Hold";
+            return "Press";
 
         // Laser Relay
         LaserRelayNode relay =
