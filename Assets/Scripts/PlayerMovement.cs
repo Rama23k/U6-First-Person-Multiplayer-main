@@ -1,3 +1,4 @@
+
 using System.Collections;
 using Unity.Cinemachine;
 using UnityEngine;
@@ -20,14 +21,21 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private LayerMask _ceilingMask = ~0;
 
     [Header("Robot Flight")]
-    [SerializeField] private bool _canFly = false;             // فعّليه على الروبوت بس
-    [SerializeField] private float _flightLiftSpeed = 5f;      // سرعة الصعود
-    [SerializeField] private float _flightRiseDecel = 8f;      // قديش يبطّئ وهو طالع
-    [SerializeField] private float _flightHoverTime = 0.4f;    // وقت التوقف بالهوا
-    [SerializeField] private float _flightDescendSpeed = 1.5f; // سرعة النزول البطيء
-    [SerializeField] private float _flightDescendSmooth = 3f;  // نعومة النزول
+    [SerializeField] private bool _canFly = false;
+    [SerializeField] private float _flightLiftSpeed = 5f;
+    [SerializeField] private float _flightRiseDecel = 8f;
+    [SerializeField] private float _flightHoverTime = 0.4f;
+    [SerializeField] private float _flightDescendSpeed = 1.5f;
+    [SerializeField] private float _flightDescendSmooth = 3f;
 
-    private enum FlightState { None, Rising, Hovering, Descending }
+    private enum FlightState
+    {
+        None,
+        Rising,
+        Hovering,
+        Descending
+    }
+
     private FlightState _flightState = FlightState.None;
     private float _hoverTimer;
 
@@ -41,7 +49,7 @@ public class PlayerMovement : MonoBehaviour
     private InputAction _sprintAction;
     private InputAction _slamAction;
     private InputAction _crouchAction;
-    private InputAction _flyAction; // اختياري: لو عندك Action اسمه "Fly"
+    private InputAction _flyAction;
 
     private Vector3 _horizontalVelocity;
     private float _verticalVelocity;
@@ -50,6 +58,9 @@ public class PlayerMovement : MonoBehaviour
     private bool _isPlaying;
     private bool _slamming;
     private bool _isCrouching;
+
+    // New: locks movement and camera during Robot activation.
+    private bool _activationLocked;
 
     private float _coyoteTimer;
     private float _jumpBufferTimer;
@@ -67,6 +78,23 @@ public class PlayerMovement : MonoBehaviour
 
     public bool IsCrouching => _isCrouching;
     public bool IsFlying => _flightState != FlightState.None;
+
+    // New: called by RobotActivationSequence.
+    public void SetActivationLocked(bool locked)
+    {
+        _activationLocked = locked;
+
+        if (locked)
+        {
+            _horizontalVelocity = Vector3.zero;
+            _verticalVelocity = 0f;
+
+            _jumpBufferTimer = 0f;
+            _coyoteTimer = 0f;
+
+            _slamming = false;
+        }
+    }
 
     private void Awake()
     {
@@ -178,7 +206,7 @@ public class PlayerMovement : MonoBehaviour
             mainCam.enabled = false;
 
             if (mainCam.TryGetComponent<AudioListener>(
-                    out AudioListener mainListener))
+                out AudioListener mainListener))
             {
                 mainListener.enabled = false;
             }
@@ -194,7 +222,7 @@ public class PlayerMovement : MonoBehaviour
             _playerCamera.nearClipPlane = 0.1f;
 
             if (_playerCamera.TryGetComponent<
-                    UniversalAdditionalCameraData>(out var urpData))
+                UniversalAdditionalCameraData>(out var urpData))
             {
                 urpData.renderPostProcessing = true;
             }
@@ -202,7 +230,7 @@ public class PlayerMovement : MonoBehaviour
             _playerCamera.enabled = true;
 
             if (_playerCamera.TryGetComponent<AudioListener>(
-                    out AudioListener listener))
+                out AudioListener listener))
             {
                 listener.enabled = true;
             }
@@ -216,9 +244,19 @@ public class PlayerMovement : MonoBehaviour
         if (!_isPlaying)
             return;
 
-        // Keep movement and camera input disabled while the pause menu is open.
         if (PauseUI.IsPaused)
             return;
+
+        // New: freeze Robot movement and camera during activation.
+        if (_activationLocked)
+        {
+            InteractRay = new Ray(
+                _cameraPoint.position,
+                _cameraPoint.forward
+            );
+
+            return;
+        }
 
         bool puzzleActive = ArrowCodePuzzle.IsSolving;
 
@@ -241,7 +279,6 @@ public class PlayerMovement : MonoBehaviour
         if (_interaction != null && _interaction.IsRotatingItem)
             return;
 
-        // Multiply the original look sensitivity by the local player's saved slider value.
         Vector2 delta =
             _lookAction.ReadValue<Vector2>()
             * _settings.lookSensitivity
@@ -296,7 +333,6 @@ public class PlayerMovement : MonoBehaviour
             HandleJump(canJump, wantsJump);
             HandleSlam(grounded);
 
-            // وهو طاير، الحركة بتكون زي المشي العادي (سرعة ثابتة وتحكم كامل)
             HandleHorizontalMovement(
                 grounded || IsFlying,
                 wantsJump,
@@ -305,7 +341,6 @@ public class PlayerMovement : MonoBehaviour
             );
         }
 
-        // الطيران بتحكم بالسرعة العمودية؛ لو مش طاير بنرجع للجاذبية العادية
         if (!HandleFlight(grounded, frozen))
             HandleGravity(grounded);
 
@@ -330,7 +365,6 @@ public class PlayerMovement : MonoBehaviour
         bool wantsCrouch =
             _crouchAction != null && _crouchAction.IsPressed();
 
-        // الروبوت ما بنحني وهو طاير
         if (IsFlying)
             wantsCrouch = false;
 
@@ -502,17 +536,14 @@ public class PlayerMovement : MonoBehaviour
                Keyboard.current.fKey.wasPressedThisFrame;
     }
 
-    // بترجع true إذا الطيران هو اللي بتحكم بالسرعة العمودية
     private bool HandleFlight(bool grounded, bool frozen)
     {
         if (!_canFly)
             return false;
 
-        // الضربة (Slam) بتلغي الطيران
         if (_slamming)
             _flightState = FlightState.None;
 
-        // بدء الطيران بزر F
         if (_flightState == FlightState.None)
         {
             if (!frozen && grounded && FlyPressedThisFrame())
@@ -535,7 +566,8 @@ public class PlayerMovement : MonoBehaviour
                 _verticalVelocity = Mathf.MoveTowards(
                     _verticalVelocity,
                     0f,
-                    _flightRiseDecel * Time.deltaTime);
+                    _flightRiseDecel * Time.deltaTime
+                );
 
                 if (_verticalVelocity <= 0.05f)
                 {
@@ -557,7 +589,8 @@ public class PlayerMovement : MonoBehaviour
                 _verticalVelocity = Mathf.Lerp(
                     _verticalVelocity,
                     -_flightDescendSpeed,
-                    _flightDescendSmooth * Time.deltaTime);
+                    _flightDescendSmooth * Time.deltaTime
+                );
 
                 if (grounded)
                 {

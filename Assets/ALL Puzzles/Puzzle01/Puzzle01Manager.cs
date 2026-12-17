@@ -1,8 +1,8 @@
 
 using System.Collections;
+using TMPro;
 using Unity.Netcode;
 using UnityEngine;
-using TMPro;
 
 public class Puzzle01Manager : NetworkBehaviour
 {
@@ -13,12 +13,7 @@ public class Puzzle01Manager : NetworkBehaviour
         System
     }
 
-    // =========================================================
-    // CORRECT SEQUENCE
-    // =========================================================
-
     [Header("Correct Sequence")]
-
     [SerializeField]
     private SystemType[] correctSequence =
     {
@@ -27,101 +22,39 @@ public class Puzzle01Manager : NetworkBehaviour
         SystemType.System
     };
 
-
-    // =========================================================
-    // EXIT DOOR
-    // =========================================================
-
-    [Header("Exit Door")]
-
-    [SerializeField]
-    private DoorMover exitDoor;
-
-
-    // =========================================================
-    // VISUAL FEEDBACK
-    // =========================================================
+    [Header("Exit Doors")]
+    [SerializeField] private DoorMover exitDoor;
+    [SerializeField] private DoorMover exitDoorSecond;
 
     [Header("Visual Feedback")]
-
     [SerializeField] private GameObject powerLight;
     [SerializeField] private GameObject coolingLight;
     [SerializeField] private GameObject systemLight;
 
+    [Header("Robot Pod - Two Doors")]
+    [SerializeField] private Transform podDoorLeft;
+    [SerializeField] private Transform podDoorRight;
 
-    // =========================================================
-    // ROBOT POD - SINGLE HINGED DOOR
-    // =========================================================
-
-    [Header("Robot Pod - Single Door")]
-
-    [SerializeField]
-    private Transform podDoor;
-
-    [SerializeField]
-    private float podDoorOpenAngle = 100f;
-
-    [SerializeField]
-    private float podDoorSpeed = 100f;
-
-
-    // =========================================================
-    // ROBOT ACTIVATION EFFECTS
-    // =========================================================
+    [SerializeField] private float podDoorOpenAngle = 100f;
+    [SerializeField] private float podDoorSpeed = 100f;
 
     [Header("Robot Activation Effects")]
-
-    [SerializeField]
-    private GameObject[] robotActivationLights;
-
-    [SerializeField]
-    private ParticleSystem activationEffect;
-
-    [SerializeField]
-    private AudioSource activationAudio;
-
-
-    // =========================================================
-    // CCTV SYSTEM
-    // =========================================================
+    [SerializeField] private GameObject[] robotActivationLights;
+    [SerializeField] private ParticleSystem activationEffect;
+    [SerializeField] private AudioSource activationAudio;
 
     [Header("CCTV System")]
+    [SerializeField] private Camera robotCCTVCamera;
+    [SerializeField] private Renderer cctvScreenRenderer;
+    [SerializeField] private Material cctvOffMaterial;
+    [SerializeField] private Material cctvLiveMaterial;
+    [SerializeField] private TMP_Text cctvStatusText;
 
-    [SerializeField]
-    private Camera robotCCTVCamera;
-
-    [SerializeField]
-    private Renderer cctvScreenRenderer;
-
-    [SerializeField]
-    private Material cctvOffMaterial;
-
-    [SerializeField]
-    private Material cctvLiveMaterial;
-
-    [SerializeField]
-    private TMP_Text cctvStatusText;
-
-    [SerializeField]
-    private float connectingDuration = 2f;
-
-    [SerializeField]
-    private float establishedDuration = 1.5f;
-
-
-    // =========================================================
-    // ACTIVATION TIMING
-    // =========================================================
+    [SerializeField] private float connectingDuration = 2f;
+    [SerializeField] private float establishedDuration = 1.5f;
 
     [Header("Activation Timing")]
-
-    [SerializeField]
-    private float delayBeforePodOpens = 1f;
-
-
-    // =========================================================
-    // NETWORK VARIABLES
-    // =========================================================
+    [SerializeField] private float delayBeforePodOpens = 1f;
 
     private NetworkVariable<int> currentStep =
         new NetworkVariable<int>(
@@ -138,68 +71,52 @@ public class Puzzle01Manager : NetworkBehaviour
         );
 
     public bool IsSolved => puzzleSolved.Value;
-
     public int CurrentStep => currentStep.Value;
 
+    private Quaternion leftClosedRotation;
+    private Quaternion rightClosedRotation;
 
-    // =========================================================
-    // PRIVATE VARIABLES
-    // =========================================================
-
-    private Quaternion doorClosedRotation;
-
-    private Quaternion doorOpenRotation;
+    private Quaternion leftOpenRotation;
+    private Quaternion rightOpenRotation;
 
     private bool activationSequenceStarted;
+    private bool activationFinished;
 
-
-    // =========================================================
-    // AWAKE
-    // =========================================================
+    private RobotActivationSequence localRobotActivation;
 
     private void Awake()
     {
-        // Setup pod door
-
-        if (podDoor != null)
+        if (podDoorLeft != null)
         {
-            doorClosedRotation = podDoor.localRotation;
+            leftClosedRotation = podDoorLeft.localRotation;
 
-            doorOpenRotation =
-                doorClosedRotation *
-                Quaternion.Euler(
-                    0f,
-                    podDoorOpenAngle,
-                    0f
-                );
+            leftOpenRotation =
+                leftClosedRotation *
+                Quaternion.Euler(0f, -podDoorOpenAngle, 0f);
         }
 
-        // Setup CCTV
+        if (podDoorRight != null)
+        {
+            rightClosedRotation = podDoorRight.localRotation;
+
+            rightOpenRotation =
+                rightClosedRotation *
+                Quaternion.Euler(0f, podDoorOpenAngle, 0f);
+        }
 
         SetupCCTV();
     }
 
-
-    // =========================================================
-    // SETUP CCTV
-    // =========================================================
-
     private void SetupCCTV()
     {
-        // Disable camera at the beginning
-
         if (robotCCTVCamera != null)
             robotCCTVCamera.enabled = false;
-
-        // Black screen
 
         if (cctvScreenRenderer != null &&
             cctvOffMaterial != null)
         {
             cctvScreenRenderer.material = cctvOffMaterial;
         }
-
-        // Initial text
 
         if (cctvStatusText != null)
         {
@@ -208,15 +125,9 @@ public class Puzzle01Manager : NetworkBehaviour
         }
     }
 
-
-    // =========================================================
-    // NETWORK SPAWN
-    // =========================================================
-
     public override void OnNetworkSpawn()
     {
         currentStep.OnValueChanged += OnStepChanged;
-
         puzzleSolved.OnValueChanged += OnPuzzleSolvedChanged;
 
         UpdateVisuals(currentStep.Value);
@@ -224,7 +135,6 @@ public class Puzzle01Manager : NetworkBehaviour
         if (puzzleSolved.Value)
         {
             UpdateVisuals(correctSequence.Length);
-
             StartActivationSequence();
 
             if (IsServer)
@@ -232,22 +142,11 @@ public class Puzzle01Manager : NetworkBehaviour
         }
     }
 
-
-    // =========================================================
-    // NETWORK DESPAWN
-    // =========================================================
-
     public override void OnNetworkDespawn()
     {
         currentStep.OnValueChanged -= OnStepChanged;
-
         puzzleSolved.OnValueChanged -= OnPuzzleSolvedChanged;
     }
-
-
-    // =========================================================
-    // BUTTON PRESSED
-    // =========================================================
 
     [Rpc(SendTo.Server)]
     public void PressSystemRpc(SystemType pressedSystem)
@@ -266,9 +165,6 @@ public class Puzzle01Manager : NetworkBehaviour
             "Required: " + requiredSystem +
             " | Pressed: " + pressedSystem
         );
-
-
-        // CORRECT SYSTEM
 
         if (pressedSystem == requiredSystem)
         {
@@ -291,34 +187,19 @@ public class Puzzle01Manager : NetworkBehaviour
                 Debug.Log("==============================");
             }
         }
-
-
-        // WRONG SYSTEM
-
         else
         {
             currentStep.Value = 0;
 
             Debug.Log("WRONG SYSTEM!");
-
             Debug.Log("PUZZLE 01 RESET!");
         }
     }
-
-
-    // =========================================================
-    // STEP CHANGED
-    // =========================================================
 
     private void OnStepChanged(int oldStep, int newStep)
     {
         UpdateVisuals(newStep);
     }
-
-
-    // =========================================================
-    // UPDATE LIGHTS
-    // =========================================================
 
     private void UpdateVisuals(int step)
     {
@@ -332,11 +213,6 @@ public class Puzzle01Manager : NetworkBehaviour
             systemLight.SetActive(step >= 3);
     }
 
-
-    // =========================================================
-    // PUZZLE SOLVED
-    // =========================================================
-
     private void OnPuzzleSolvedChanged(
         bool oldValue,
         bool newValue)
@@ -346,20 +222,15 @@ public class Puzzle01Manager : NetworkBehaviour
 
         Debug.Log("Puzzle 01 completed!");
 
-        // Start activation sequence on every client
-
         StartActivationSequence();
-
-        // Open exit door on server
 
         if (IsServer)
             OpenExitDoor();
     }
 
-
-    // =========================================================
+    // ==========================================
     // ACTIVATION SEQUENCE
-    // =========================================================
+    // ==========================================
 
     private void StartActivationSequence()
     {
@@ -371,13 +242,11 @@ public class Puzzle01Manager : NetworkBehaviour
         StartCoroutine(ActivationSequence());
     }
 
-
     private IEnumerator ActivationSequence()
     {
         Debug.Log("SYSTEM ACTIVATION STARTED!");
 
-
-        // Turn on activation lights
+        StartCoroutine(FindLocalRobotActivation());
 
         if (robotActivationLights != null)
         {
@@ -388,96 +257,135 @@ public class Puzzle01Manager : NetworkBehaviour
             }
         }
 
-
-        // Play activation particle effect
-
         if (activationEffect != null)
             activationEffect.Play();
-
-
-        // Play activation sound
 
         if (activationAudio != null)
             activationAudio.Play();
 
-
-        // Start CCTV connection
-
         yield return StartCoroutine(ActivateCCTV());
-
-
-        // Wait before opening pod
 
         yield return new WaitForSeconds(
             Mathf.Max(0f, delayBeforePodOpens)
         );
 
-
-        // Open single pod door
-
         yield return StartCoroutine(OpenPodDoor());
 
+        FinishLocalRobotActivation();
+
+        activationFinished = true;
 
         Debug.Log("ROBOT POD OPENED!");
-
         Debug.Log("CCTV IS ACTIVE!");
-
         Debug.Log("ACTIVATION COMPLETED!");
     }
 
+    // ==========================================
+    // FIND LOCAL ROBOT
+    // ==========================================
 
-    // =========================================================
+    private IEnumerator FindLocalRobotActivation()
+    {
+        float searchTimer = 0f;
+        float searchDuration = 10f;
+
+        while (searchTimer < searchDuration)
+        {
+            PlayerRole[] playerRoles =
+                FindObjectsByType<PlayerRole>(
+                    FindObjectsSortMode.None
+                );
+
+            foreach (PlayerRole role in playerRoles)
+            {
+                if (role == null)
+                    continue;
+
+                if (!role.IsOwner || !role.IsRobot)
+                    continue;
+
+                localRobotActivation =
+                    role.GetComponent<RobotActivationSequence>();
+
+                if (localRobotActivation == null)
+                {
+                    localRobotActivation =
+                        role.GetComponentInChildren<RobotActivationSequence>(true);
+                }
+
+                if (localRobotActivation != null)
+                {
+                    localRobotActivation.BeginActivation();
+
+                    if (activationFinished)
+                        localRobotActivation.FinishActivation();
+
+                    Debug.Log("LOCAL ROBOT ACTIVATION STARTED!");
+
+                    yield break;
+                }
+
+                Debug.LogWarning(
+                    "RobotActivationSequence is missing on the Robot player!"
+                );
+
+                yield break;
+            }
+
+            searchTimer += Time.deltaTime;
+            yield return null;
+        }
+
+        Debug.LogWarning(
+            "Could not find the local Robot player for activation."
+        );
+    }
+
+    private void FinishLocalRobotActivation()
+    {
+        activationFinished = true;
+
+        if (localRobotActivation != null)
+        {
+            localRobotActivation.FinishActivation();
+        }
+    }
+
+    // ==========================================
     // ACTIVATE CCTV
-    // =========================================================
+    // ==========================================
 
     private IEnumerator ActivateCCTV()
     {
         Debug.Log("CCTV CONNECTING...");
 
-
-        // CONNECTING
-
         if (cctvStatusText != null)
         {
             cctvStatusText.text = "CONNECTING...";
-
             cctvStatusText.color = Color.yellow;
         }
-
 
         yield return new WaitForSeconds(
             Mathf.Max(0f, connectingDuration)
         );
 
-
-        // CONNECTION ESTABLISHED
-
         if (cctvStatusText != null)
         {
             cctvStatusText.text = "CONNECTION ESTABLISHED";
-
             cctvStatusText.color = Color.green;
         }
 
-
         Debug.Log("CCTV CONNECTION ESTABLISHED!");
-
 
         yield return new WaitForSeconds(
             Mathf.Max(0f, establishedDuration)
         );
-
-
-        // CHANGE SCREEN TO LIVE CAMERA
 
         if (cctvScreenRenderer != null &&
             cctvLiveMaterial != null)
         {
             cctvScreenRenderer.material = cctvLiveMaterial;
         }
-
-
-        // START CAMERA
 
         if (robotCCTVCamera != null)
         {
@@ -490,79 +398,81 @@ public class Puzzle01Manager : NetworkBehaviour
             );
         }
 
-
-        // LIVE STATUS
-
         if (cctvStatusText != null)
         {
             cctvStatusText.text = "LIVE | CAM 01";
-
             cctvStatusText.color = Color.green;
         }
-
 
         Debug.Log("CCTV LIVE!");
     }
 
-
-    // =========================================================
-    // OPEN SINGLE POD DOOR
-    // =========================================================
+    // ==========================================
+    // OPEN BOTH POD DOORS
+    // ==========================================
 
     private IEnumerator OpenPodDoor()
     {
-        if (podDoor == null)
+        if (podDoorLeft == null || podDoorRight == null)
         {
             Debug.LogWarning(
-                "Puzzle01Manager: Pod Door is not assigned!"
+                "Puzzle01Manager: One or both Pod doors are not assigned!"
             );
 
             yield break;
         }
 
-
         float speed = Mathf.Max(0.01f, podDoorSpeed);
 
-
-        while (Quaternion.Angle(
-            podDoor.localRotation,
-            doorOpenRotation
-        ) > 0.1f)
+        while (
+            Quaternion.Angle(
+                podDoorLeft.localRotation,
+                leftOpenRotation
+            ) > 0.1f ||
+            Quaternion.Angle(
+                podDoorRight.localRotation,
+                rightOpenRotation
+            ) > 0.1f
+        )
         {
-            podDoor.localRotation = Quaternion.RotateTowards(
-                podDoor.localRotation,
-                doorOpenRotation,
-                speed * Time.deltaTime
-            );
+            podDoorLeft.localRotation =
+                Quaternion.RotateTowards(
+                    podDoorLeft.localRotation,
+                    leftOpenRotation,
+                    speed * Time.deltaTime
+                );
+
+            podDoorRight.localRotation =
+                Quaternion.RotateTowards(
+                    podDoorRight.localRotation,
+                    rightOpenRotation,
+                    speed * Time.deltaTime
+                );
 
             yield return null;
         }
 
-
-        podDoor.localRotation = doorOpenRotation;
+        podDoorLeft.localRotation = leftOpenRotation;
+        podDoorRight.localRotation = rightOpenRotation;
     }
 
-
-    // =========================================================
-    // OPEN EXIT DOOR
-    // =========================================================
+    // ==========================================
+    // OPEN BOTH EXIT DOORS
+    // ==========================================
 
     private void OpenExitDoor()
     {
         if (!IsServer)
             return;
 
+        if (exitDoor != null)
+            exitDoor.OpenDoor();
+        else
+            Debug.LogWarning("First Exit Door is not assigned!");
 
-        if (exitDoor == null)
-        {
-            Debug.LogWarning(
-                "Puzzle01Manager: Exit Door is not assigned!"
-            );
-
-            return;
-        }
-
-
-        exitDoor.OpenDoor();
+        if (exitDoorSecond != null)
+            exitDoorSecond.OpenDoor();
+        else
+            Debug.LogWarning("Second Exit Door is not assigned!");
     }
 }
