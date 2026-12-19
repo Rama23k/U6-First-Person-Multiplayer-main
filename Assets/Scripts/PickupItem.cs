@@ -42,9 +42,9 @@ public class PickupItem : NetworkBehaviour
 
     private Rigidbody _rb;
 
-    // All colliders (this object + children), so a mirror's
-    // collider can live on the rotating child.
-    private Collider[] _cols;
+    // All colliders on this item and its children.
+    private Collider[] _colliders;
+    private bool[] _originalColliderStates;
 
     // True if this item is a laser mirror (has LaserRelayNode below it)
     private bool _isMirror;
@@ -66,8 +66,18 @@ public class PickupItem : NetworkBehaviour
     private void Awake()
     {
         _rb = GetComponent<Rigidbody>();
-        _cols = GetComponentsInChildren<Collider>(true);
+
         _isMirror = GetComponentInChildren<LaserRelayNode>(true) != null;
+
+        _colliders = GetComponentsInChildren<Collider>(true);
+
+        _originalColliderStates = new bool[_colliders.Length];
+
+        for (int i = 0; i < _colliders.Length; i++)
+        {
+            if (_colliders[i] != null)
+                _originalColliderStates[i] = _colliders[i].enabled;
+        }
 
         _currentDist = _holdDistance;
     }
@@ -96,17 +106,25 @@ public class PickupItem : NetworkBehaviour
         UpdatePhysicsState();
     }
 
+    // ==========================================
+    // PHYSICS STATE
+    // ==========================================
+
     private void UpdatePhysicsState()
     {
         bool held = HeldBy.Value != ulong.MaxValue;
         bool placed = IsPlaced.Value;
 
-        if (_cols != null)
+        // Disable every collider while held.
+        if (_colliders != null)
         {
-            foreach (Collider c in _cols)
+            for (int i = 0; i < _colliders.Length; i++)
             {
-                if (c != null)
-                    c.enabled = !held;
+                if (_colliders[i] == null)
+                    continue;
+
+                _colliders[i].enabled =
+                    !held && _originalColliderStates[i];
             }
         }
 
@@ -125,6 +143,10 @@ public class PickupItem : NetworkBehaviour
             ? RigidbodyInterpolation.None
             : RigidbodyInterpolation.Interpolate;
     }
+
+    // ==========================================
+    // HOLD ITEM MOVEMENT
+    // ==========================================
 
     private void LateUpdate()
     {
@@ -275,6 +297,10 @@ public class PickupItem : NetworkBehaviour
         transform.rotation = baseRot * _heldRotation;
     }
 
+    // ==========================================
+    // RESET HOLD STATE
+    // ==========================================
+
     private void ResetHoldState()
     {
         _holderCamPoint = null;
@@ -283,6 +309,10 @@ public class PickupItem : NetworkBehaviour
         _stuckTimer = 0f;
         _inspecting = false;
     }
+
+    // ==========================================
+    // ROTATION
+    // ==========================================
 
     [Rpc(SendTo.Server)]
     public void SetHeldRotationRpc(Quaternion rotation)
@@ -301,6 +331,10 @@ public class PickupItem : NetworkBehaviour
 
         _inspecting = inspecting;
     }
+
+    // ==========================================
+    // PICK UP
+    // ==========================================
 
     [Rpc(SendTo.Server)]
     public void PickUpRpc(ulong clientId)
@@ -342,6 +376,10 @@ public class PickupItem : NetworkBehaviour
         HeldBy.Value = clientId;
     }
 
+    // ==========================================
+    // DROP
+    // ==========================================
+
     [Rpc(SendTo.Server)]
     public void DropRpc()
     {
@@ -368,6 +406,10 @@ public class PickupItem : NetworkBehaviour
             _rb.AddForce(throwDir * 4f, ForceMode.Impulse);
     }
 
+    // ==========================================
+    // PLACE
+    // ==========================================
+
     public void PlaceAtServer(
         Vector3 position,
         Quaternion rotation)
@@ -389,10 +431,10 @@ public class PickupItem : NetworkBehaviour
         HeldBy.Value = ulong.MaxValue;
     }
 
-    /// <summary>
-    /// سيرفر فقط: يفك العنصر من يد اللاعب ويثبّته (kinematic) عشان
-    /// سكربت خارجي (مثل أنيميشن المفتاح) يحرّكه بدون ما LateUpdate يغلبه.
-    /// </summary>
+    // ==========================================
+    // SCRIPTED MOVE
+    // ==========================================
+
     public void ReleaseForScriptedMove()
     {
         if (!IsServer)

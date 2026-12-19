@@ -312,6 +312,36 @@ public class PlayerInteraction : NetworkBehaviour
             return false;
         }
 
+        // Puzzle Assembly Table
+        PuzzleAssemblyTable puzzleTable =
+            hit.collider.GetComponentInParent<PuzzleAssemblyTable>();
+
+        if (puzzleTable != null)
+        {
+            puzzleTable.Interact(this);
+            return true;
+        }
+
+        // Interactive Drawer
+        InteractiveDrawer drawer =
+            hit.collider.GetComponentInParent<InteractiveDrawer>();
+
+        if (drawer != null)
+        {
+            drawer.Interact();
+            return true;
+        }
+
+        // Interactive Cabinet
+        InteractiveCabinet interactiveCabinet =
+            hit.collider.GetComponentInParent<InteractiveCabinet>();
+
+        if (interactiveCabinet != null)
+        {
+            interactiveCabinet.Interact();
+            return true;
+        }
+
         // Flooding Room Valve
         FloodValve valve =
             hit.collider.GetComponentInParent<FloodValve>();
@@ -401,6 +431,26 @@ public class PlayerInteraction : NetworkBehaviour
             "[INTERACT] Raycast hit: " +
             hit.collider.name
         );
+
+        // Interactive Drawer
+        InteractiveDrawer drawer =
+            hit.collider.GetComponentInParent<InteractiveDrawer>();
+
+        if (drawer != null)
+        {
+            drawer.Interact();
+            return;
+        }
+
+        // Interactive Cabinet
+        InteractiveCabinet interactiveCabinet =
+            hit.collider.GetComponentInParent<InteractiveCabinet>();
+
+        if (interactiveCabinet != null)
+        {
+            interactiveCabinet.Interact();
+            return;
+        }
 
         // Flooding Room Valve
         FloodValve valve =
@@ -625,6 +675,38 @@ public class PlayerInteraction : NetworkBehaviour
 
             if (hasHit)
             {
+                // Puzzle Assembly Table
+                PuzzleAssemblyTable puzzleTable =
+                    hit.collider.GetComponentInParent<PuzzleAssemblyTable>();
+
+                if (puzzleTable != null)
+                {
+                    if (puzzleTable.IsCompleted)
+                        return "Puzzle completed";
+
+                    return _heldItem.GetComponent<PuzzlePaperPiece>() != null
+                        ? "Place puzzle piece"
+                        : "Requires puzzle paper";
+                }
+
+                // Interactive Drawer
+                InteractiveDrawer drawer =
+                    hit.collider.GetComponentInParent<InteractiveDrawer>();
+
+                if (drawer != null)
+                    return drawer.IsOpen
+                        ? "Close drawer"
+                        : "Open drawer";
+
+                // Interactive Cabinet
+                InteractiveCabinet heldCabinet =
+                    hit.collider.GetComponentInParent<InteractiveCabinet>();
+
+                if (heldCabinet != null)
+                    return heldCabinet.IsOpen
+                        ? "Close cabinet"
+                        : "Open cabinet";
+
                 // Flood Valve
                 FloodValve valve =
                     hit.collider.GetComponentInParent<FloodValve>();
@@ -667,6 +749,24 @@ public class PlayerInteraction : NetworkBehaviour
 
         if (!hasHit)
             return null;
+
+        // Interactive Drawer
+        InteractiveDrawer targetDrawer =
+            hit.collider.GetComponentInParent<InteractiveDrawer>();
+
+        if (targetDrawer != null)
+            return targetDrawer.IsOpen
+                ? "Close drawer"
+                : "Open drawer";
+
+        // Interactive Cabinet
+        InteractiveCabinet targetCabinet =
+            hit.collider.GetComponentInParent<InteractiveCabinet>();
+
+        if (targetCabinet != null)
+            return targetCabinet.IsOpen
+                ? "Close cabinet"
+                : "Open cabinet";
 
         // Flood Valve
         FloodValve floodValve =
