@@ -48,6 +48,12 @@ public class PickupItem : NetworkBehaviour
     // All colliders on this item and its children.
     private Collider[] _colliders;
     private bool[] _originalColliderStates;
+<<<<<<< HEAD
+=======
+
+    // True if this item is a laser mirror (has LaserRelayNode below it)
+    private bool _isMirror;
+>>>>>>> 7779d6f3ed35a0f1ce3eaa894116222143653c12
 
     private Quaternion _heldRotation = Quaternion.identity;
 
@@ -66,6 +72,20 @@ public class PickupItem : NetworkBehaviour
     private void Awake()
     {
         _rb = GetComponent<Rigidbody>();
+
+<<<<<<< HEAD
+        _colliders = GetComponentsInChildren<Collider>(true);
+
+        _originalColliderStates = new bool[_colliders.Length];
+
+        for (int i = 0; i < _colliders.Length; i++)
+        {
+            if (_colliders[i] != null)
+                _originalColliderStates[i] = _colliders[i].enabled;
+        }
+=======
+        _isMirror = GetComponentInChildren<LaserRelayNode>(true) != null;
+>>>>>>> 7779d6f3ed35a0f1ce3eaa894116222143653c12
 
         _colliders = GetComponentsInChildren<Collider>(true);
 
