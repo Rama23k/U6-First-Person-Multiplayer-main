@@ -1,4 +1,3 @@
-
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -427,27 +426,18 @@ public class PlayerInteraction : NetworkBehaviour
             return;
         }
 
-        // Laser Relay
-        LaserRelayNode relay =
-            hit.collider.GetComponentInParent<LaserRelayNode>();
-
-        if (relay != null)
-        {
-            ScanRevealable reveal =
-                relay.GetComponentInParent<ScanRevealable>();
-
-            if (reveal != null && !reveal.IsRevealed)
-                return;
-
-            relay.Interact(this);
-            return;
-        }
-
-        // Pickup Item
+        // Pickup Item (this now includes the laser mirrors)
         PickupItem item =
             hit.collider.GetComponentInParent<PickupItem>();
 
         if (item == null)
+            return;
+
+        // Hidden (not scanned yet) items can't be picked up
+        ScanRevealable pickReveal =
+            item.GetComponentInParent<ScanRevealable>();
+
+        if (pickReveal != null && !pickReveal.IsRevealed)
             return;
 
         if (!item.IsSpawned)
@@ -517,6 +507,27 @@ public class PlayerInteraction : NetworkBehaviour
 
     private void HandleItemRotation()
     {
+        // Mirror held: right click = rotate one 45-degree step
+        if (_heldItem != null &&
+            _heldItem.IsSpawned &&
+            _heldItem.HeldBy.Value == OwnerClientId)
+        {
+            LaserRelayNode heldRelay =
+                _heldItem.GetComponentInChildren<LaserRelayNode>();
+
+            if (heldRelay != null)
+            {
+                if (_rotateAction != null &&
+                    _rotateAction.WasPressedThisFrame())
+                {
+                    heldRelay.RotateStep();
+                }
+
+                IsRotatingItem = false;
+                return;
+            }
+        }
+
         bool wasRotating = IsRotatingItem;
 
         IsRotatingItem =
@@ -647,6 +658,10 @@ public class PlayerInteraction : NetworkBehaviour
                 }
             }
 
+            // Holding a mirror
+            if (_heldItem.GetComponentInChildren<LaserRelayNode>() != null)
+                return "Drop  |  [Right Click] Rotate mirror";
+
             return "Drop";
         }
 
@@ -668,21 +683,7 @@ public class PlayerInteraction : NetworkBehaviour
         if (hit.collider.GetComponentInParent<ControlButton>() != null)
             return "Hold";
 
-        // Laser Relay
-        LaserRelayNode relay =
-            hit.collider.GetComponentInParent<LaserRelayNode>();
-
-        if (relay != null)
-        {
-            ScanRevealable reveal =
-                relay.GetComponentInParent<ScanRevealable>();
-
-            return reveal != null && !reveal.IsRevealed
-                ? null
-                : "Use";
-        }
-
-        // Pickup Item
+        // Pickup Item (includes laser mirrors)
         PickupItem item =
             hit.collider.GetComponentInParent<PickupItem>();
 

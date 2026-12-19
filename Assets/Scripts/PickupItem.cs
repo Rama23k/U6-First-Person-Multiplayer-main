@@ -41,7 +41,13 @@ public class PickupItem : NetworkBehaviour
         );
 
     private Rigidbody _rb;
-    private Collider _col;
+
+    // All colliders (this object + children), so a mirror's
+    // collider can live on the rotating child.
+    private Collider[] _cols;
+
+    // True if this item is a laser mirror (has LaserRelayNode below it)
+    private bool _isMirror;
 
     private Quaternion _heldRotation = Quaternion.identity;
 
@@ -60,7 +66,8 @@ public class PickupItem : NetworkBehaviour
     private void Awake()
     {
         _rb = GetComponent<Rigidbody>();
-        _col = GetComponent<Collider>();
+        _cols = GetComponentsInChildren<Collider>(true);
+        _isMirror = GetComponentInChildren<LaserRelayNode>(true) != null;
 
         _currentDist = _holdDistance;
     }
@@ -94,8 +101,14 @@ public class PickupItem : NetworkBehaviour
         bool held = HeldBy.Value != ulong.MaxValue;
         bool placed = IsPlaced.Value;
 
-        if (_col != null)
-            _col.enabled = !held;
+        if (_cols != null)
+        {
+            foreach (Collider c in _cols)
+            {
+                if (c != null)
+                    c.enabled = !held;
+            }
+        }
 
         if (_rb == null)
             return;
@@ -343,9 +356,15 @@ public class PickupItem : NetworkBehaviour
 
         ResetHoldState();
 
+        // Mirrors: land upright with world rotation reset, so the
+        // reflection angle depends ONLY on the 45-degree steps.
+        if (_isMirror)
+            transform.rotation = Quaternion.identity;
+
         HeldBy.Value = ulong.MaxValue;
 
-        if (_rb != null)
+        // Mirrors are not thrown, so they land where you drop them.
+        if (_rb != null && !_isMirror)
             _rb.AddForce(throwDir * 4f, ForceMode.Impulse);
     }
 
