@@ -1,3 +1,4 @@
+
 using Unity.Netcode;
 using UnityEngine;
 
@@ -41,7 +42,10 @@ public class PickupItem : NetworkBehaviour
         );
 
     private Rigidbody _rb;
-    private Collider _col;
+
+    // All colliders on this item and its children.
+    private Collider[] _colliders;
+    private bool[] _originalColliderStates;
 
     private Quaternion _heldRotation = Quaternion.identity;
 
@@ -60,7 +64,16 @@ public class PickupItem : NetworkBehaviour
     private void Awake()
     {
         _rb = GetComponent<Rigidbody>();
-        _col = GetComponent<Collider>();
+
+        _colliders = GetComponentsInChildren<Collider>(true);
+
+        _originalColliderStates = new bool[_colliders.Length];
+
+        for (int i = 0; i < _colliders.Length; i++)
+        {
+            if (_colliders[i] != null)
+                _originalColliderStates[i] = _colliders[i].enabled;
+        }
 
         _currentDist = _holdDistance;
     }
@@ -89,13 +102,27 @@ public class PickupItem : NetworkBehaviour
         UpdatePhysicsState();
     }
 
+    // ==========================================
+    // PHYSICS STATE
+    // ==========================================
+
     private void UpdatePhysicsState()
     {
         bool held = HeldBy.Value != ulong.MaxValue;
         bool placed = IsPlaced.Value;
 
-        if (_col != null)
-            _col.enabled = !held;
+        // Disable every collider while held.
+        if (_colliders != null)
+        {
+            for (int i = 0; i < _colliders.Length; i++)
+            {
+                if (_colliders[i] == null)
+                    continue;
+
+                _colliders[i].enabled =
+                    !held && _originalColliderStates[i];
+            }
+        }
 
         if (_rb == null)
             return;
@@ -112,6 +139,10 @@ public class PickupItem : NetworkBehaviour
             ? RigidbodyInterpolation.None
             : RigidbodyInterpolation.Interpolate;
     }
+
+    // ==========================================
+    // HOLD ITEM MOVEMENT
+    // ==========================================
 
     private void LateUpdate()
     {
@@ -262,6 +293,10 @@ public class PickupItem : NetworkBehaviour
         transform.rotation = baseRot * _heldRotation;
     }
 
+    // ==========================================
+    // RESET HOLD STATE
+    // ==========================================
+
     private void ResetHoldState()
     {
         _holderCamPoint = null;
@@ -270,6 +305,10 @@ public class PickupItem : NetworkBehaviour
         _stuckTimer = 0f;
         _inspecting = false;
     }
+
+    // ==========================================
+    // ROTATION
+    // ==========================================
 
     [Rpc(SendTo.Server)]
     public void SetHeldRotationRpc(Quaternion rotation)
@@ -288,6 +327,10 @@ public class PickupItem : NetworkBehaviour
 
         _inspecting = inspecting;
     }
+
+    // ==========================================
+    // PICK UP
+    // ==========================================
 
     [Rpc(SendTo.Server)]
     public void PickUpRpc(ulong clientId)
@@ -329,6 +372,10 @@ public class PickupItem : NetworkBehaviour
         HeldBy.Value = clientId;
     }
 
+    // ==========================================
+    // DROP
+    // ==========================================
+
     [Rpc(SendTo.Server)]
     public void DropRpc()
     {
@@ -348,6 +395,10 @@ public class PickupItem : NetworkBehaviour
         if (_rb != null)
             _rb.AddForce(throwDir * 4f, ForceMode.Impulse);
     }
+
+    // ==========================================
+    // PLACE
+    // ==========================================
 
     public void PlaceAtServer(
         Vector3 position,
@@ -370,10 +421,10 @@ public class PickupItem : NetworkBehaviour
         HeldBy.Value = ulong.MaxValue;
     }
 
-    /// <summary>
-    /// سيرفر فقط: يفك العنصر من يد اللاعب ويثبّته (kinematic) عشان
-    /// سكربت خارجي (مثل أنيميشن المفتاح) يحرّكه بدون ما LateUpdate يغلبه.
-    /// </summary>
+    // ==========================================
+    // SCRIPTED MOVE
+    // ==========================================
+
     public void ReleaseForScriptedMove()
     {
         if (!IsServer)

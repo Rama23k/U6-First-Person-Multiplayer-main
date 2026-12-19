@@ -22,6 +22,9 @@ public class InteractiveCabinet : NetworkBehaviour
     private Quaternion _leftClosedRotation;
     private Quaternion _rightClosedRotation;
 
+    private Quaternion _leftTargetRotation;
+    private Quaternion _rightTargetRotation;
+
     private NetworkVariable<bool> _isOpen =
         new NetworkVariable<bool>(
             false,
@@ -33,17 +36,31 @@ public class InteractiveCabinet : NetworkBehaviour
 
     private void Awake()
     {
+        CacheClosedRotations();
+    }
+
+    private void CacheClosedRotations()
+    {
         if (_leftDoor != null)
             _leftClosedRotation = _leftDoor.localRotation;
+        else
+            Debug.LogError("[Cabinet] Left Door is not assigned!", this);
 
         if (_rightDoor != null)
             _rightClosedRotation = _rightDoor.localRotation;
+        else
+            Debug.LogError("[Cabinet] Right Door is not assigned!", this);
     }
 
     public override void OnNetworkSpawn()
     {
         _isOpen.OnValueChanged += OnOpenStateChanged;
-        ApplyDoorState();
+
+        UpdateTargetRotations();
+
+        ApplyDoorStateImmediately();
+
+        Debug.Log("[Cabinet] Network initialized.", this);
     }
 
     public override void OnNetworkDespawn()
@@ -56,19 +73,11 @@ public class InteractiveCabinet : NetworkBehaviour
         if (!IsSpawned)
             return;
 
-        Quaternion leftTarget = _isOpen.Value
-            ? _leftClosedRotation * Quaternion.Euler(_leftOpenRotation)
-            : _leftClosedRotation;
-
-        Quaternion rightTarget = _isOpen.Value
-            ? _rightClosedRotation * Quaternion.Euler(_rightOpenRotation)
-            : _rightClosedRotation;
-
         if (_leftDoor != null)
         {
             _leftDoor.localRotation = Quaternion.Slerp(
                 _leftDoor.localRotation,
-                leftTarget,
+                _leftTargetRotation,
                 Time.deltaTime * _openSpeed
             );
         }
@@ -77,10 +86,38 @@ public class InteractiveCabinet : NetworkBehaviour
         {
             _rightDoor.localRotation = Quaternion.Slerp(
                 _rightDoor.localRotation,
-                rightTarget,
+                _rightTargetRotation,
                 Time.deltaTime * _openSpeed
             );
         }
+    }
+
+    private void UpdateTargetRotations()
+    {
+        if (_isOpen.Value)
+        {
+            _leftTargetRotation =
+                _leftClosedRotation *
+                Quaternion.Euler(_leftOpenRotation);
+
+            _rightTargetRotation =
+                _rightClosedRotation *
+                Quaternion.Euler(_rightOpenRotation);
+        }
+        else
+        {
+            _leftTargetRotation = _leftClosedRotation;
+            _rightTargetRotation = _rightClosedRotation;
+        }
+    }
+
+    private void ApplyDoorStateImmediately()
+    {
+        if (_leftDoor != null)
+            _leftDoor.localRotation = _leftTargetRotation;
+
+        if (_rightDoor != null)
+            _rightDoor.localRotation = _rightTargetRotation;
     }
 
     public void Interact()
@@ -89,9 +126,13 @@ public class InteractiveCabinet : NetworkBehaviour
             return;
 
         if (IsServer)
+        {
             ToggleCabinet();
+        }
         else
+        {
             ToggleCabinetRpc();
+        }
     }
 
     [Rpc(SendTo.Server, RequireOwnership = false)]
@@ -106,23 +147,18 @@ public class InteractiveCabinet : NetworkBehaviour
             return;
 
         _isOpen.Value = !_isOpen.Value;
+
+        Debug.Log(
+            "[Cabinet] " +
+            (_isOpen.Value ? "Opening" : "Closing"),
+            this
+        );
     }
 
-    private void OnOpenStateChanged(bool previousValue, bool newValue)
+    private void OnOpenStateChanged(
+        bool previousValue,
+        bool newValue)
     {
-        // The doors smoothly move in Update.
-    }
-
-    private void ApplyDoorState()
-    {
-        if (_leftDoor != null)
-            _leftDoor.localRotation = _isOpen.Value
-                ? _leftClosedRotation * Quaternion.Euler(_leftOpenRotation)
-                : _leftClosedRotation;
-
-        if (_rightDoor != null)
-            _rightDoor.localRotation = _isOpen.Value
-                ? _rightClosedRotation * Quaternion.Euler(_rightOpenRotation)
-                : _rightClosedRotation;
+        UpdateTargetRotations();
     }
 }
