@@ -1,4 +1,3 @@
-
 using Unity.Netcode;
 using UnityEngine;
 
@@ -8,6 +7,9 @@ public class PickupItem : NetworkBehaviour
 
     [Header("Carry")]
     [SerializeField] private CarryMode _carryMode = CarryMode.Hand;
+
+    [Header("Mirror")]
+    [SerializeField] private bool _isMirror = false;
 
     [Header("Center carry (large items)")]
     [SerializeField] private float _holdDistance = 3f;
@@ -390,9 +392,15 @@ public class PickupItem : NetworkBehaviour
 
         ResetHoldState();
 
+        // Mirrors: land upright with world rotation reset, so the
+        // reflection angle depends ONLY on the 45-degree steps.
+        if (_isMirror)
+            transform.rotation = Quaternion.identity;
+
         HeldBy.Value = ulong.MaxValue;
 
-        if (_rb != null)
+        // Mirrors are not thrown, so they land where you drop them.
+        if (_rb != null && !_isMirror)
             _rb.AddForce(throwDir * 4f, ForceMode.Impulse);
     }
 

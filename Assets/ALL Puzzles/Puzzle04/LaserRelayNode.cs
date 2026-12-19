@@ -1,4 +1,3 @@
-
 using Unity.Netcode;
 using UnityEngine;
 
@@ -73,11 +72,9 @@ public class LaserRelayNode : NetworkBehaviour
             );
     }
 
-    public void Interact(PlayerInteraction player)
+    // Called by PlayerInteraction while the mirror is held (right click)
+    public void RotateStep()
     {
-        if (player == null || !player.IsOwner)
-            return;
-
         FindPuzzleManager();
 
         if (puzzleManager != null &&
@@ -87,11 +84,11 @@ public class LaserRelayNode : NetworkBehaviour
             return;
         }
 
-        RotateRelayRpc();
+        RotateStepRpc();
     }
 
     [Rpc(SendTo.Server)]
-    private void RotateRelayRpc(RpcParams rpcParams = default)
+    private void RotateStepRpc(RpcParams rpcParams = default)
     {
         ulong clientId = rpcParams.Receive.SenderClientId;
 
@@ -109,7 +106,7 @@ public class LaserRelayNode : NetworkBehaviour
 
         if (role == null || !role.IsRobot)
         {
-            Debug.Log("Only the Robot can rotate the relay.");
+            Debug.Log("Only the Robot can rotate the mirror.");
             return;
         }
 
