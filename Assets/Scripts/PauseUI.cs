@@ -58,6 +58,12 @@ public class PauseUI : MonoBehaviour
     private void Started()
     {
         playing=true;
+
+        // Start() hides the HUD while in the lobby. Restore the aiming
+        // reticle when gameplay begins, unless another screen owns the HUD.
+        if(root!=null && screen==null && !dead && !won && !leaving && !IsPaused)
+            OOBViews.Show(root.Q("crosshair"), true);
+
         GameSettings.ApplyVoice();
         try
         {
