@@ -130,6 +130,86 @@ public class PlayerInteraction : NetworkBehaviour
     }
 
     // ==========================================
+    // LOOK TARGET (pickup > drawer priority)
+    // ==========================================
+
+    /// <summary>
+    /// Finds what the player is looking at when NOT holding an item.
+    /// Drawers do not block the ray, so a pickup inside an open drawer
+    /// wins over the drawer. A pickup inside a CLOSED drawer is ignored,
+    /// so the drawer is used instead. Any other object (wall, valve...)
+    /// blocks the ray as usual.
+    /// </summary>
+    private bool TryGetLookHit(out RaycastHit result)
+    {
+        result = default;
+
+        if (_movement == null)
+            return false;
+
+        RaycastHit[] hits = Physics.RaycastAll(
+            _movement.InteractRay,
+            _movement.InteractRange
+        );
+
+        if (hits.Length == 0)
+            return false;
+
+        System.Array.Sort(
+            hits,
+            (a, b) => a.distance.CompareTo(b.distance)
+        );
+
+        bool hasDrawerHit = false;
+        RaycastHit drawerHit = default;
+
+        foreach (RaycastHit h in hits)
+        {
+            Transform t = h.collider.transform;
+
+            // Ignore the player's own colliders
+            if (t.IsChildOf(transform))
+                continue;
+
+            PickupItem p = t.GetComponentInParent<PickupItem>();
+
+            if (p != null)
+            {
+                // Paper inside a closed drawer: treat as part of the drawer
+                if (p.IsLockedInClosedDrawer)
+                    continue;
+
+                result = h;
+                return true;
+            }
+
+            if (t.GetComponentInParent<InteractiveDrawer>() != null)
+            {
+                if (!hasDrawerHit)
+                {
+                    hasDrawerHit = true;
+                    drawerHit = h;
+                }
+
+                // Keep going: a pickup may be inside this drawer
+                continue;
+            }
+
+            // Anything else blocks the ray
+            result = hasDrawerHit ? drawerHit : h;
+            return true;
+        }
+
+        if (hasDrawerHit)
+        {
+            result = drawerHit;
+            return true;
+        }
+
+        return false;
+    }
+
+    // ==========================================
     // HELD ITEM STATE
     // ==========================================
 
@@ -422,10 +502,7 @@ public class PlayerInteraction : NetworkBehaviour
         if (_movement == null)
             return;
 
-        if (!Physics.Raycast(
-            _movement.InteractRay,
-            out RaycastHit hit,
-            _movement.InteractRange))
+        if (!TryGetLookHit(out RaycastHit hit))
         {
             Debug.Log(
                 "[INTERACT] No collider detected."
@@ -438,54 +515,65 @@ public class PlayerInteraction : NetworkBehaviour
             hit.collider.name
         );
 
-        // Interactive Drawer
-        InteractiveDrawer drawer =
-            hit.collider.GetComponentInParent<InteractiveDrawer>();
-
-        if (drawer != null)
-        {
-            drawer.Interact();
-            return;
-        }
-
-        // Interactive Cabinet
-        InteractiveCabinet interactiveCabinet =
-            hit.collider.GetComponentInParent<InteractiveCabinet>();
-
-        if (interactiveCabinet != null)
-        {
-            interactiveCabinet.Interact();
-            return;
-        }
-
-        // Flooding Room Valve
-        FloodValve valve =
-            hit.collider.GetComponentInParent<FloodValve>();
-
-        if (valve != null)
-        {
-            Debug.Log(
-                "[INTERACT] Flood valve found!"
-            );
-
-            valve.Interact();
-            return;
-        }
-
-        // Access Card Reader
-        AccessCardReader cardReader =
-            hit.collider.GetComponentInParent<AccessCardReader>();
-
-        if (cardReader != null)
-        {
-            Debug.Log("Requires access card.");
-            return;
-        }
-
-        // Pickup Item (this now includes the laser mirrors)
+        // A pickable item (e.g. paper inside an open drawer)
+        // has priority over the drawer it sits in.
         PickupItem item =
             hit.collider.GetComponentInParent<PickupItem>();
 
+        bool pickable =
+            item != null &&
+            item.IsSpawned &&
+            !item.IsPlaced.Value &&
+            item.HeldBy.Value == ulong.MaxValue;
+
+        if (!pickable)
+        {
+            // Interactive Drawer
+            InteractiveDrawer drawer =
+                hit.collider.GetComponentInParent<InteractiveDrawer>();
+
+            if (drawer != null)
+            {
+                drawer.Interact();
+                return;
+            }
+
+            // Interactive Cabinet
+            InteractiveCabinet interactiveCabinet =
+                hit.collider.GetComponentInParent<InteractiveCabinet>();
+
+            if (interactiveCabinet != null)
+            {
+                interactiveCabinet.Interact();
+                return;
+            }
+
+            // Flooding Room Valve
+            FloodValve valve =
+                hit.collider.GetComponentInParent<FloodValve>();
+
+            if (valve != null)
+            {
+                Debug.Log(
+                    "[INTERACT] Flood valve found!"
+                );
+
+                valve.Interact();
+                return;
+            }
+
+            // Access Card Reader
+            AccessCardReader cardReader =
+                hit.collider.GetComponentInParent<AccessCardReader>();
+
+            if (cardReader != null)
+            {
+                Debug.Log("Requires access card.");
+                return;
+            }
+        }
+
+        // Pickup Item (this now includes the laser mirrors)
         if (item == null)
             return;
 
@@ -663,11 +751,23 @@ public class PlayerInteraction : NetworkBehaviour
 
     private string GetPromptAction()
     {
-        bool hasHit = Physics.Raycast(
-            _movement.InteractRay,
-            out RaycastHit hit,
-            _movement.InteractRange
-        );
+        RaycastHit hit;
+        bool hasHit;
+
+        // Holding an item: plain raycast (same as TryPlaceHeldItem).
+        // Not holding: pickup-over-drawer priority.
+        if (_heldItem != null)
+        {
+            hasHit = Physics.Raycast(
+                _movement.InteractRay,
+                out hit,
+                _movement.InteractRange
+            );
+        }
+        else
+        {
+            hasHit = TryGetLookHit(out hit);
+        }
 
         if (_heldItem != null)
         {
@@ -756,6 +856,24 @@ public class PlayerInteraction : NetworkBehaviour
         if (!hasHit)
             return null;
 
+        // Pickup Item (includes laser mirrors) has priority over the
+        // drawer / cabinet it may sit inside.
+        PickupItem item =
+            hit.collider.GetComponentInParent<PickupItem>();
+
+        if (item != null &&
+            item.IsSpawned &&
+            !item.IsPlaced.Value &&
+            item.HeldBy.Value == ulong.MaxValue)
+        {
+            ScanRevealable reveal =
+                item.GetComponentInParent<ScanRevealable>();
+
+            return reveal != null && !reveal.IsRevealed
+                ? null
+                : "Pick up";
+        }
+
         // Interactive Drawer
         InteractiveDrawer targetDrawer =
             hit.collider.GetComponentInParent<InteractiveDrawer>();
@@ -788,23 +906,6 @@ public class PlayerInteraction : NetworkBehaviour
         // Control Button
         if (hit.collider.GetComponentInParent<ControlButton>() != null)
             return "Hold";
-
-        // Pickup Item (includes laser mirrors)
-        PickupItem item =
-            hit.collider.GetComponentInParent<PickupItem>();
-
-        if (item != null &&
-            item.IsSpawned &&
-            !item.IsPlaced.Value &&
-            item.HeldBy.Value == ulong.MaxValue)
-        {
-            ScanRevealable reveal =
-                item.GetComponentInParent<ScanRevealable>();
-
-            return reveal != null && !reveal.IsRevealed
-                ? null
-                : "Pick up";
-        }
 
         return null;
     }

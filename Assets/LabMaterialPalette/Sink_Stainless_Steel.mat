@@ -30,8 +30,8 @@ Material:
     - _Metallic: 0.92
     - _Smoothness: 0.55
     m_Colors:
-    - _BaseColor: {r: 0.65882355, g: 0.6862745, b: 0.6901961, a: 1}
-    - _Color: {r: 0.65882355, g: 0.68627447, b: 0.6901961, a: 1}
+    - _BaseColor: {r: 0.6390102, g: 0.73695165, b: 0.7509433, a: 1}
+    - _Color: {r: 0.6390102, g: 0.7369516, b: 0.7509433, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &6581110835827443657

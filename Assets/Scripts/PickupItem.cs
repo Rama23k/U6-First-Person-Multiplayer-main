@@ -49,6 +49,27 @@ public class PickupItem : NetworkBehaviour
     // True if this item is a laser mirror (has LaserRelayNode below it)
     private bool _isMirror;
 
+    // ==========================================
+    // DRAWER LOCK
+    // ==========================================
+
+    // The drawer this item sits inside (if any).
+    private InteractiveDrawer _parentDrawer;
+
+    // Becomes true the first time the item is picked up,
+    // so it is never locked by the drawer again afterwards.
+    private bool _leftDrawer;
+
+    /// <summary>
+    /// True while the item is still inside a CLOSED drawer and has
+    /// never been picked up. Used by the interaction raycast and by
+    /// the server so nobody can grab it through the wood.
+    /// </summary>
+    public bool IsLockedInClosedDrawer =>
+        !_leftDrawer &&
+        _parentDrawer != null &&
+        !_parentDrawer.IsOpen;
+
     private Quaternion _heldRotation = Quaternion.identity;
 
     private Transform _holderCamPoint;
@@ -69,6 +90,8 @@ public class PickupItem : NetworkBehaviour
 
         _isMirror = GetComponentInChildren<LaserRelayNode>(true) != null;
 
+        _parentDrawer = GetComponentInParent<InteractiveDrawer>();
+
         _colliders = GetComponentsInChildren<Collider>(true);
 
         _originalColliderStates = new bool[_colliders.Length];
@@ -87,6 +110,10 @@ public class PickupItem : NetworkBehaviour
         HeldBy.OnValueChanged += OnHeldByChanged;
         IsPlaced.OnValueChanged += OnPlacedChanged;
 
+        // Late joiners: if it is already held, it left the drawer.
+        if (HeldBy.Value != ulong.MaxValue)
+            _leftDrawer = true;
+
         UpdatePhysicsState();
     }
 
@@ -98,6 +125,11 @@ public class PickupItem : NetworkBehaviour
 
     private void OnHeldByChanged(ulong previous, ulong current)
     {
+        // Once picked up, the item is free from the drawer
+        // for every player.
+        if (current != ulong.MaxValue)
+            _leftDrawer = true;
+
         UpdatePhysicsState();
     }
 
@@ -340,6 +372,10 @@ public class PickupItem : NetworkBehaviour
     public void PickUpRpc(ulong clientId)
     {
         if (IsPlaced.Value)
+            return;
+
+        // Cannot grab an item through a closed drawer.
+        if (IsLockedInClosedDrawer)
             return;
 
         if (HeldBy.Value != ulong.MaxValue)
