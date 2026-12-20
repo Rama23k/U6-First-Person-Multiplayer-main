@@ -18,10 +18,12 @@ public class PauseUI : MonoBehaviour
     private string screen;
     private bool playing, dead, won, leaving;
     private float checkpointUntil;
+    private ObjectiveUI objectives;
     private void Awake() { Instance=this; IsPaused=false; }
     private void Start()
     {
         root=GetComponent<UIDocument>().rootVisualElement;
+        objectives=new ObjectiveUI(root);
         OOBViews.SetupSettings(root);
         OOBViews.Bind(root,"resume-btn",Resume);
         OOBViews.Bind(root,"pause-settings-btn",()=>{OOBViews.RefreshSettings(root); Show("settings-screen");});
@@ -70,7 +72,7 @@ public class PauseUI : MonoBehaviour
     {
         screen=next;
         if(root==null)return;
-        foreach(var n in new[]{"pause-panel","settings-screen","info-screen","advanced-screen","voice-screen","failed-screen","success-screen"})
+        foreach(var n in new[]{"pause-panel","settings-screen","info-screen","advanced-screen","voice-screen","failed-screen","success-screen","objectives-screen"})
             OOBViews.Show(root.Q(n),n==next);
         OOBViews.Show(root.Q("crosshair"), next==null && playing);
     }
@@ -84,7 +86,29 @@ public class PauseUI : MonoBehaviour
     {
         if(checkpointUntil>0 && Time.unscaledTime>=checkpointUntil)
         { checkpointUntil=0; if(root!=null) OOBViews.Show(root.Q("checkpoint-label"),false); }
-        if(!playing || dead || won || leaving || Keyboard.current==null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if(!playing || dead || won || leaving || Keyboard.current==null) return;
+
+        var keyboard=Keyboard.current;
+        if(screen=="objectives-screen")
+        {
+            if(keyboard.tabKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
+                Resume();
+            else
+                objectives?.Refresh();
+            return;
+        }
+        if(keyboard.tabKey.wasPressedThisFrame && screen==null && !IsPaused &&
+            Cursor.lockState==CursorLockMode.Locked && !ArrowCodePuzzle.IsSolving &&
+            GameManager.Instance!=null && GameManager.Instance.IsSpawned &&
+            GameManager.Instance.CurrentState.Value==GameState.Playing &&
+            objectives!=null && objectives.IsReady)
+        {
+            objectives.Refresh(true);
+            CursorForMenu(true);
+            Show("objectives-screen");
+            return;
+        }
+        if(!keyboard.escapeKey.wasPressedThisFrame) return;
         if(screen=="advanced-screen"){GameSettings.Save();Show("settings-screen");}
         else if(screen!=null && screen!="pause-panel")Back();
         else if(IsPaused)Resume();

@@ -61,5 +61,22 @@
                 <ui:Button name="success-menu-btn" text="Main Menu" class="oob-btn " />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="objectives-screen" class="oob-overlay oob-objectives-overlay" style="display: none;">
+            <ui:VisualElement class="oob-objectives-card">
+                <ui:Label text="OBJECTIVES" class="oob-objectives-title" />
+                <ui:VisualElement class="oob-objectives-progress-header">
+                    <ui:Label text="MISSION PROGRESS" />
+                    <ui:Label name="objectives-count" text="0 / 6" />
+                </ui:VisualElement>
+                <ui:VisualElement class="oob-objectives-track">
+                    <ui:VisualElement name="objectives-fill" class="oob-objectives-fill" />
+                </ui:VisualElement>
+                <ui:VisualElement name="objectives-list" class="oob-objectives-list" />
+                <ui:VisualElement class="oob-objectives-footer">
+                    <ui:Label text="TAB" class="oob-objectives-key" />
+                    <ui:Label text="Close Objectives" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

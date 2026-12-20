@@ -219,3 +219,81 @@
 .oob-menu .oob-btn {
     margin-left: 20px;
 }
+
+
+/* Compact left-side objectives; no external background image needed. */
+.oob-objectives-overlay {
+    background-color: rgba(0,0,0,0);
+    align-items: flex-start;
+    justify-content: center;
+    padding-left: 70px;
+}
+.oob-objectives-card {
+    width: 420px; height: 450px; max-width: 92%; max-height: 92%;
+    background-image: none;
+    background-color: rgba(12,40,46,0.96);
+    border-width: 2px; border-color: rgb(53,163,175);
+    border-radius: 8px;
+    padding: 15px 15px 15px 15px;
+    align-items: stretch;
+}
+.oob-objectives-title {
+    font-size: 28px; color: rgb(230,255,255);
+    -unity-text-align: middle-center;
+    margin: 0 0 7px 0;
+}
+.oob-objectives-progress-header {
+    flex-direction: row; justify-content: space-between; align-items: center;
+    color: rgb(139,207,214); font-size: 16px;
+}
+.oob-objectives-track {
+    height: 7px; background-color: rgb(34,69,74);
+    border-radius: 4px; margin: 5px 2px 8px 2px;
+}
+.oob-objectives-fill {
+    width: 0%; height: 100%; border-radius: 4px;
+    background-color: rgb(88,199,211);
+}
+.oob-objectives-list { flex-grow: 1; justify-content: center; }
+.oob-objective-row {
+    flex-direction: row; align-items: center; flex-shrink: 0;
+    height: 43px; margin-bottom: 4px;
+    padding: 0 8px;
+    border-width: 1px; border-color: rgb(45,83,90); border-radius: 4px;
+    background-color: rgba(9,29,33,0.36);
+}
+.oob-objective-mark {
+    width: 13px; height: 13px; flex-shrink: 0;
+    border-width: 2px; border-color: rgb(90,129,136); border-radius: 9px;
+    margin-right: 10px;
+}
+.oob-objective-name {
+    flex-grow: 1; flex-shrink: 1;
+    font-size: 18px; color: rgb(164,192,198);
+    white-space: normal; -unity-text-align: middle-left;
+}
+.oob-objective-status {
+    width: 65px; flex-shrink: 0;
+    -unity-text-align: middle-right;
+    font-size: 12px; color: rgb(127,160,166);
+}
+.oob-objective-active { background-color: rgba(37,108,116,0.55); border-color: rgb(103,207,216); }
+.oob-objective-active .oob-objective-mark { background-color: rgb(106,214,224); border-color: rgb(106,214,224); }
+.oob-objective-active .oob-objective-name { color: white; }
+.oob-objective-active .oob-objective-status { color: rgb(122,230,237); }
+.oob-objective-done .oob-objective-name, .oob-objective-done .oob-objective-status { color: rgb(129,216,170); }
+.oob-objective-done .oob-objective-mark {
+    border-width: 0; border-left-width: 3px; border-bottom-width: 3px;
+    border-left-color: rgb(129,216,170); border-bottom-color: rgb(129,216,170);
+    width: 14px; height: 8px; border-radius: 0; rotate: -45deg;
+    background-color: rgba(0,0,0,0);
+}
+.oob-objectives-footer {
+    margin-top: 5px; flex-direction: row;
+    align-items: center; justify-content: center;
+    color: rgb(151,205,211); font-size: 16px;
+}
+.oob-objectives-key {
+    border-width: 1px; border-color: rgb(86,150,158); border-radius: 4px;
+    padding: 3px 8px; margin-right: 8px; color: rgb(222,250,252);
+}
