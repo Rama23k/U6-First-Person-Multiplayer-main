@@ -1,14 +1,64 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
-    <Style src="project://database/Assets/UI%20Toolkit/NewUSSFile.uss?fileID=7433441132597879392&amp;guid=e6b15c5266bff3b4e905d4623228ceb6&amp;type=3#NewUSSFile"/>
-    <ui:VisualElement name="hud-root" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0);">
-        <ui:VisualElement name="crosshair" style="background-size: 20% 20%; border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px; border-left-color: rgba(215, 215, 215, 0); border-right-color: rgba(215, 215, 215, 0); border-top-color: rgba(215, 215, 215, 0); border-bottom-color: rgba(215, 215, 215, 0); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; width: 64px; height: 64px; background-image: url(&quot;project://database/Assets/Crosshair%201.png?fileID=2800000&amp;guid=938429a4a03724e47aa97f03563722e8&amp;type=3#Crosshair 1&quot;); background-color: rgba(255, 255, 255, 0); -unity-background-image-tint-color: rgb(255, 255, 255);"/>
-        <ui:VisualElement name="pause-panel" style="display: none; position: absolute; left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(8, 8, 14, 0.88);">
-            <ui:VisualElement name="pause-card" style="background-color: rgb(24, 24, 24); width: 500px; border-top-left-radius: 16px; border-top-right-radius: 16px; border-bottom-right-radius: 16px; border-bottom-left-radius: 16px; border-left-width: 0; border-right-width: 0; border-top-width: 0; border-bottom-width: 0; align-items: stretch; overflow: hidden;">
-                <ui:VisualElement style="padding-top: 32px; padding-right: 32px; padding-bottom: 32px; padding-left: 32px; align-items: stretch;">
-                    <ui:Label text="Audio Settings" style="color: rgb(240, 240, 248); font-size: 30px; -unity-font-style: bold; -unity-text-align: upper-center; margin-bottom: 24px;"/>
-                    <ui:ScrollView name="player-list" style="max-height: 250px; margin-bottom: 16px;"/>
-                    <ui:Button name="pause-leave-btn" text="Leave Game" style="height: 60px; font-size: 22px; color: rgb(255, 255, 255); background-color: rgb(245, 78, 106); border-top-width: 0; border-right-width: 0; border-bottom-width: 0; border-left-width: 0;"/>
+    <Style src="OOBMenus.uss" />
+    <ui:VisualElement name="hud-root" class="oob-root" picking-mode="Ignore">
+        <ui:VisualElement name="crosshair" picking-mode="Ignore" style="position: absolute; left: 50%; top: 50%; margin-left: -32px; margin-top: -32px; background-size: 20% 20%; border-top-width: 2px; border-right-width: 2px; border-bottom-width: 2px; border-left-width: 2px; border-left-color: rgba(215, 215, 215, 0); border-right-color: rgba(215, 215, 215, 0); border-top-color: rgba(215, 215, 215, 0); border-bottom-color: rgba(215, 215, 215, 0); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; width: 64px; height: 64px; background-image: url(&quot;project://database/Assets/Crosshair%201.png?fileID=2800000&amp;guid=938429a4a03724e47aa97f03563722e8&amp;type=3#Crosshair 1&quot;); background-color: rgba(255, 255, 255, 0); -unity-background-image-tint-color: rgb(255, 255, 255);" />
+        <ui:Label name="checkpoint-label" class="oob-checkpoint" picking-mode="Ignore" style="display: none;" />
+        <ui:VisualElement name="pause-panel" class="oob-overlay" style="display: none;">
+            <ui:VisualElement name="pause-card" class="oob-pause">
+                <ui:Button name="resume-btn" text="Resume" class="oob-btn " />
+                <ui:Button name="pause-settings-btn" text="Settings" class="oob-btn " />
+                <ui:Button name="pause-info-btn" text="Info" class="oob-btn " />
+                <ui:Button name="voice-btn" text="Voice Chat" class="oob-btn " />
+                <ui:Button name="pause-leave-btn" text="Main Menu" class="oob-btn " />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="settings-screen" class="oob-overlay" style="display: none;">
+            <ui:VisualElement class="oob-settings">
+                <ui:VisualElement class="oob-row">
+                    <ui:Label text="Master Volume" />
+                    <ui:Slider name="master" low-value="0" high-value="1" show-input-field="false" fill="true" />
                 </ui:VisualElement>
+                <ui:VisualElement class="oob-row">
+                    <ui:Label text="Music" />
+                    <ui:Slider name="music" low-value="0" high-value="1" show-input-field="false" fill="true" />
+                </ui:VisualElement>
+                <ui:VisualElement class="oob-row">
+                    <ui:Label text="SFX" />
+                    <ui:Slider name="sfx" low-value="0" high-value="1" show-input-field="false" fill="true" />
+                </ui:VisualElement>
+                <ui:VisualElement class="oob-settings-actions">
+                    <ui:Button name="advanced-btn" text="Advanced" class="oob-btn oob-text-action" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Button name="settings-back" text="‹ Back" class="oob-btn oob-page-back" />
+        </ui:VisualElement>
+        <ui:VisualElement name="info-screen" class="oob-overlay" style="display: none;">
+            <ui:VisualElement class="oob-info" />
+            <ui:Button name="info-back" text="‹ Back" class="oob-btn oob-page-back" />
+        </ui:VisualElement>
+        <ui:VisualElement name="advanced-screen" class="oob-overlay" style="display: none;">
+            <ui:VisualElement class="oob-advanced">
+                <ui:ScrollView name="advanced-list" />
+            </ui:VisualElement>
+            <ui:Button name="advanced-back" text="‹ Back" class="oob-btn oob-page-back" />
+        </ui:VisualElement>
+        <ui:VisualElement name="voice-screen" class="oob-overlay" style="display: none;">
+            <ui:VisualElement class="oob-advanced">
+                <ui:Label text="Voice Chat" />
+                <ui:ScrollView name="player-list" />
+            </ui:VisualElement>
+            <ui:Button name="voice-back" text="‹ Back" class="oob-btn oob-page-back" />
+        </ui:VisualElement>
+        <ui:VisualElement name="failed-screen" class="oob-result oob-failed" style="display: none;">
+            <ui:VisualElement class="oob-result-actions">
+                <ui:Button name="retry-btn" text="Restart" class="oob-btn " />
+                <ui:Button name="failed-menu-btn" text="Main Menu" class="oob-btn " />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="success-screen" class="oob-result oob-success" style="display: none;">
+            <ui:VisualElement class="oob-result-actions">
+                <ui:Button name="play-again-btn" text="New Session" class="oob-btn " />
+                <ui:Button name="success-menu-btn" text="Main Menu" class="oob-btn " />
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

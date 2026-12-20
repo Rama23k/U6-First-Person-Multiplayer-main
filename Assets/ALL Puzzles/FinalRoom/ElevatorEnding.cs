@@ -36,6 +36,7 @@ public class ElevatorEndingNetcode : NetworkBehaviour
     public string endSceneName = "";
 
     public bool quitWhenFinished = false;
+    public bool showSuccessScreen = true;
 
     // Door state synchronized between clients
     private readonly NetworkVariable<bool> doorsOpen =
@@ -261,13 +262,15 @@ public class ElevatorEndingNetcode : NetworkBehaviour
 
         var clients = NetworkManager.ConnectedClientsIds;
 
-        if (clients.Count == 0)
+        if (GameManager.Instance == null || GameManager.Instance.CurrentState.Value != GameState.Playing || clients.Count != 2)
             return false;
 
         foreach (ulong clientId in clients)
         {
-            if (!inside.ContainsKey(clientId))
-                return false;
+            if (!inside.ContainsKey(clientId)) return false;
+            var player = NetworkManager.ConnectedClients[clientId].PlayerObject;
+            var health = player != null ? player.GetComponent<PlayerHealth>() : null;
+            if (health == null || health.IsDead.Value) return false;
         }
 
         return true;
@@ -338,6 +341,13 @@ public class ElevatorEndingNetcode : NetworkBehaviour
             GetDoorTravelDistance() / speed;
 
         yield return new WaitForSeconds(closeTime + 0.3f);
+
+        if (!AllPlayersInside()) { ending=false; allInsideTimer=0; yield break; }
+        if (showSuccessScreen)
+        {
+            GameManager.Instance.CompleteGame();
+            yield break;
+        }
 
         // Fade screen on every client
         FadeToBlackClientRpc();

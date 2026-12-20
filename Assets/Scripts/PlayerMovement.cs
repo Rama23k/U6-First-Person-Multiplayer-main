@@ -140,6 +140,19 @@ public class PlayerMovement : MonoBehaviour
         _standCameraY = _cameraPointBaseLocalPosition.y;
     }
 
+    public void ResetMotionForRespawn()
+    {
+        _horizontalVelocity=Vector3.zero;_verticalVelocity=0;_coyoteTimer=0;_jumpBufferTimer=0;
+        _slamming=false;_flightState=FlightState.None;_hoverTimer=0;_isCrouching=false;_cameraPitch=0;
+        if(_cc!=null){_cc.height=_standHeight;var c=_cc.center;c.y=_bottomOffset+_standHeight*0.5f;_cc.center=c;}
+        if(_cameraPoint!=null){_cameraPoint.localPosition=_cameraPointBaseLocalPosition;_cameraPoint.localRotation=Quaternion.identity;}
+    }
+    public void ResumeAfterRespawn()
+    {
+        if(!_isPlaying) { StartPlaying(); return; }
+        EnableActions();
+        Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;
+    }
     public void StartPlaying()
     {
         EnableActions();

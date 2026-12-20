@@ -116,6 +116,12 @@ public class PlayerInteraction : NetworkBehaviour
         if (!IsOwner)
             return;
 
+        if (PauseUI.IsPaused || GameManager.Instance == null || GameManager.Instance.CurrentState.Value != GameState.Playing)
+        {
+            ResetControlButtonHold();
+            if (IsRotatingItem && _heldItem != null && _heldItem.IsSpawned) _heldItem.SetInspectingRpc(false);
+            IsRotatingItem=false; UpdateHeldItemState(); _promptUI?.Hide(); return;
+        }
         UpdateHeldItemState();
         HandleControlButtonHold();
         HandleInteraction();

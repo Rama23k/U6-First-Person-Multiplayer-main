@@ -1,0 +1,221 @@
+/* OUT OF BREATH - UI reference canvas 1920 x 1080.
+   Native asset dimensions, no blanket scale multiplier. */
+.oob-root {
+    flex-grow: 1;
+    color: white;
+    -unity-font-definition: url("OOB_Art/Audiowide-Regular.ttf");
+}
+.oob-menu-root { background-color: rgba(11,20,22,0.62); }
+.oob-overlay {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+    align-items: center; justify-content: center;
+    background-color: rgba(8,18,20,0.82);
+}
+.oob-menu-root .oob-overlay { background-color: rgba(8,18,20,0.56); }
+.oob-menu { position: absolute; left: 9.5%; top: 18.5%; align-items: flex-start; }
+.oob-logo {
+    width: 1120px; height: 172px;
+    background-image: url("OOB_Art/Asset_3.png");
+    -unity-background-scale-mode: scale-to-fit;
+    margin-bottom: 56px;
+}
+.oob-btn {
+    width: 427px; height: 72px; margin: 12px 0;
+    padding-left: 65px; padding-right: 20px;
+    font-size: 34px; color: white;
+    -unity-text-align: middle-left;
+    background-color: rgba(0,0,0,0);
+    background-image: url("OOB_Art/Button_Normal.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    border-width: 0;
+    border-radius: 0;
+}
+.oob-btn:hover, .oob-btn:focus {
+    background-image: url("OOB_Art/Button_Hover.png");
+    color: rgb(9,29,32);
+}
+.oob-btn:active {
+    background-image: url("OOB_Art/Button_Pressed.png");
+    color: white;
+}
+.oob-btn:disabled { opacity: 0.35; }
+
+/* Co-op card and coordinates follow Asset_4, 575x757. */
+.oob-coop {
+    width: 575px; height: 757px;
+    background-image: url("OOB_Art/Asset_4.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+.oob-coop .oob-btn {
+    position: absolute; left: 107px; width: 357px; height: 58px;
+    margin: 0; padding-left: 62px; font-size: 32px;
+}
+.oob-host { top: 244px; }
+.oob-coop #host-btn {
+    background-image: url("OOB_Art/Asset_12.png");
+    color: white;
+}
+.oob-coop #host-btn:hover, .oob-coop #host-btn:focus {
+    background-image: url("OOB_Art/Asset_12.png");
+    -unity-background-image-tint-color: rgb(255,205,205);
+    color: white;
+}
+.oob-coop #host-btn:active {
+    scale: 0.97 0.97;
+    -unity-background-image-tint-color: rgb(205,150,150);
+}
+.oob-join { top: 450px; }
+.oob-start { top: 520px; }
+.oob-copy { top: 587px; }
+.oob-leave { top: 520px; }
+.oob-coop #join-btn, .oob-coop #start-btn, .oob-coop #copy-btn {
+    background-image: url("OOB_Art/Button_Pressed.png");
+    color: white;
+}
+.oob-coop #join-btn:hover, .oob-coop #start-btn:hover, .oob-coop #copy-btn:hover,
+.oob-coop #join-btn:focus, .oob-coop #start-btn:focus, .oob-coop #copy-btn:focus {
+    background-image: url("OOB_Art/Button_Hover.png");
+    color: rgb(9,29,32);
+}
+.oob-coop #join-btn:active, .oob-coop #start-btn:active, .oob-coop #copy-btn:active {
+    background-image: url("OOB_Art/Button_Pressed.png");
+    color: white; scale: 0.97 0.97;
+}
+.oob-coop #copy-btn { height: 36px; font-size: 23px; top: 580px; }
+.oob-status {
+    position: absolute; top: 665px; left: 28px; right: 28px;
+    font-size: 21px; white-space: normal; -unity-text-align: middle-center;
+}
+.oob-code { position: absolute; top: 382px; left: 105px; width: 360px; height: 46px; font-size: 24px; margin: 0; }
+.oob-code .unity-text-field__input {
+    background-color: rgb(17,43,47);
+    color: white; border-width: 1px; border-color: rgb(50,120,128);
+    border-radius: 5px; padding-left: 12px;
+}
+.oob-code .unity-text-field__input:focus { border-color: rgb(105,211,222); }
+.oob-code .unity-text-element__placeholder { color: rgb(145,192,199); }
+
+/* Native settings card 1082x661. Label and slider pitch ~90 px. */
+.oob-settings {
+    width: 1082px; height: 661px;
+    background-image: url("OOB_Art/settings_panel.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    padding: 222px 120px 48px 120px;
+    align-items: stretch;
+}
+.oob-row { flex-direction: row; align-items: center; margin-bottom: 22px; }
+.oob-row Label { width: 240px; font-size: 24px; }
+.oob-row Slider { flex-grow: 1; height: 34px; }
+.oob-settings .oob-row { height: 46px; margin-bottom: 45px; flex-shrink: 0; }
+.oob-settings .oob-row Label { width: 302px; font-size: 32px; flex-shrink: 0; }
+.oob-settings .oob-row Slider { height: 44px; margin: 0; }
+.oob-row Slider #unity-tracker {
+    background-color: rgb(25,56,61); border-width: 0;
+    height: 14px; border-radius: 7px;
+    background-image: url("OOB_Art/Fill.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+.oob-row Slider #unity-dragger {
+    background-image: url("OOB_Art/handle.png");
+    background-color: rgba(0,0,0,0); border-width: 0;
+    width: 31px; height: 31px;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+.oob-row Slider .unity-base-slider__fill {
+    background-color: rgb(64,188,202);
+    background-image: url("OOB_Art/Slider.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    height: 14px; border-radius: 7px;
+}
+.oob-settings-actions { position: absolute; bottom: 72px; left: 120px; right: 120px; flex-direction: row; justify-content: flex-start; }
+
+/* Original Info art already contains the typography. */
+.oob-info {
+    width: 1052px; height: 630px;
+    background-image: url("OOB_Art/Inf0_controls.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+.oob-pause {
+    width: 545px; height: 728px;
+    background-image: url("OOB_Art/pause_panel.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    align-items: center; padding-top: 166px;
+}
+.oob-pause .oob-btn {
+    width: 390px; height: 64px; font-size: 28px;
+    margin: 11px 0; padding-left: 58px;
+}
+.oob-small { font-size: 24px; width: 240px; height: 48px; align-self: center; }
+
+/* Text-only actions keep real Button controls and their callbacks. */
+.oob-btn.oob-text-action, .oob-btn.oob-page-back,
+.oob-btn.oob-text-action:hover, .oob-btn.oob-text-action:focus,
+.oob-btn.oob-page-back:hover, .oob-btn.oob-page-back:focus,
+.oob-btn.oob-text-action:active, .oob-btn.oob-page-back:active {
+    background-image: none; background-color: rgba(0,0,0,0);
+    border-width: 0; padding: 0; margin: 0;
+    color: white; -unity-text-align: middle-left;
+}
+.oob-btn.oob-page-back {
+    position: absolute; left: 5%; bottom: 6%;
+    width: 245px; height: 64px; font-size: 30px;
+}
+.oob-btn.oob-text-action { width: 220px; height: 48px; font-size: 27px; }
+.oob-btn.oob-page-back:hover, .oob-btn.oob-page-back:focus,
+.oob-btn.oob-text-action:hover, .oob-btn.oob-text-action:focus {
+    color: rgb(105,218,229);
+}
+.oob-btn.oob-page-back:active, .oob-btn.oob-text-action:active {
+    color: rgb(156,241,249); scale: 0.96 0.96;
+}
+.oob-result {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+    background-color: rgb(19,28,28); -unity-background-scale-mode: scale-to-fit;
+}
+.oob-success { background-image: url("OOB_Art/success.png"); }
+.oob-failed { background-image: url("OOB_Art/Failed.png"); }
+.oob-result-actions {
+    position: absolute; bottom: 11%; left: 10%; right: 10%;
+    flex-direction: row; justify-content: space-between;
+}
+.oob-result-actions .oob-btn {
+    width: 427px; height: 72px; margin: 0;
+    -unity-text-align: middle-center; padding: 0;
+}
+.oob-checkpoint {
+    position: absolute; top: 9%; left: 0; right: 0;
+    -unity-text-align: middle-center; font-size: 25px; color: rgb(120,222,232);
+}
+.oob-advanced {
+    width: 820px; max-height: 85%; background-color: rgb(18,43,47);
+    padding: 36px; align-items: stretch; font-size: 24px;
+}
+.oob-advanced .oob-row { margin-bottom: 18px; }
+#crosshair { position: absolute; left: 50%; top: 50%; }
+
+/* V3 refinements: larger logo, arrow/text gap, optical baseline. */
+.oob-menu .oob-btn {
+    padding-left: 88px;
+    padding-top: 12px;
+    padding-bottom: 0;
+}
+.oob-coop .oob-btn {
+    padding-left: 82px;
+    padding-top: 9px;
+    padding-bottom: 0;
+}
+.oob-pause .oob-btn {
+    padding-left: 80px;
+    padding-top: 10px;
+    padding-bottom: 0;
+}
+
+/* Main menu only: dim the environment without fading any controls. */
+.oob-main-screen {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    background-color: rgba(0,0,0,0.32);
+}
+.oob-menu .oob-btn {
+    margin-left: 20px;
+}

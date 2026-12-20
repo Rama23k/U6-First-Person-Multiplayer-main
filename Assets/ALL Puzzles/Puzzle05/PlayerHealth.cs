@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -68,6 +69,23 @@ public class PlayerHealth : NetworkBehaviour
 
     private Vector3 _spawnPosition;
     private Quaternion _spawnRotation;
+    public NetworkVariable<int> CheckpointOrder = new NetworkVariable<int>(0);
+    private int respawnToken;
+    private float respawnDeadline;
+    private bool respawnPending;
+    public bool SaveCheckpoint(int order, Transform point)
+    {
+        if (!IsServer || !IsSpawned || IsDead.Value || point == null ||
+            GameManager.Instance == null || GameManager.Instance.CurrentState.Value != GameState.Playing ||
+            order <= CheckpointOrder.Value) return false;
+        _spawnPosition = point.position;
+        _spawnRotation = point.rotation;
+        CheckpointOrder.Value = order;
+        return true;
+    }
+    private void OnCheckpointChanged(int oldValue,int value)
+    { if (value > oldValue) PauseUI.Instance?.Checkpoint(value); }
+
 
     private Coroutine protectionCoroutine;
 
@@ -88,6 +106,9 @@ public class PlayerHealth : NetworkBehaviour
     {
         if (IsServer)
         {
+            _spawnPosition = transform.position;
+            _spawnRotation = transform.rotation;
+            CheckpointOrder.Value = 0;
             CurrentHealth.Value = maxHealth;
             IsDead.Value = false;
             _drainAccumulator = 0f;
@@ -98,9 +119,7 @@ public class PlayerHealth : NetworkBehaviour
         if (!IsOwner)
             return;
 
-        _spawnPosition = transform.position;
-        _spawnRotation = transform.rotation;
-
+        CheckpointOrder.OnValueChanged += OnCheckpointChanged;
         CurrentHealth.OnValueChanged += OnHealthChanged;
         IsDead.OnValueChanged += OnDeadChanged;
 
@@ -139,6 +158,7 @@ public class PlayerHealth : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        CheckpointOrder.OnValueChanged -= OnCheckpointChanged;
         CurrentHealth.OnValueChanged -= OnHealthChanged;
         IsDead.OnValueChanged -= OnDeadChanged;
 
@@ -166,7 +186,10 @@ public class PlayerHealth : NetworkBehaviour
     {
         // السيرفر بس بيعمل الخصم
         if (IsServer)
+        {
             ServerDrainTick();
+            if (respawnPending && Time.unscaledTime > respawnDeadline) respawnPending=false;
+        }
 
         HandleDebugKeys();
     }
@@ -224,7 +247,7 @@ public class PlayerHealth : NetworkBehaviour
 
     public void TakeDamage(int amount)
     {
-        if (!IsServer || IsDead.Value || amount <= 0)
+        if (!IsServer || IsDead.Value || amount <= 0 || (GameManager.Instance != null && GameManager.Instance.CurrentState.Value == GameState.Won))
             return;
 
         // Protection blocks all damage.
@@ -391,55 +414,44 @@ public class PlayerHealth : NetworkBehaviour
     [ServerRpc]
     private void RequestRespawnServerRpc()
     {
-        if (!IsDead.Value)
-            return;
-
-        // Remove protection and countdown.
-        ResetTimedProtection();
-
-        // Reset drain counter.
-        _drainAccumulator = 0f;
-
-        // Restore health.
-        CurrentHealth.Value = maxHealth;
-        IsDead.Value = false;
-
-        Debug.Log(
-            "[RESPAWN] Player " + OwnerClientId +
-            " health restored to " + maxHealth
-        );
+        if (!IsDead.Value || respawnPending || GameManager.Instance == null ||
+            GameManager.Instance.CurrentState.Value != GameState.Playing) return;
+        respawnPending = true;
+        respawnDeadline = Time.unscaledTime + 5;
+        ApplyRespawnRpc(_spawnPosition, _spawnRotation, ++respawnToken);
     }
 
+    [Rpc(SendTo.Owner, RequireOwnership = false)]
+    private void ApplyRespawnRpc(Vector3 position, Quaternion rotation, int token, RpcParams rpcParams = default)
+    {
+        if (!IsOwner || rpcParams.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
+        var nt = GetComponent<NetworkTransform>();
+        if (nt == null || !nt.CanCommitToTransform) { Debug.LogError("Respawn requires owner-authoritative NetworkTransform."); return; }
+        var cc = GetComponent<CharacterController>();
+        if (cc != null) cc.enabled = false;
+        var rb = GetComponent<Rigidbody>();
+        if (rb != null && !rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity=Vector3.zero; }
+        _movement?.ResetMotionForRespawn();
+        nt.Teleport(position, rotation, transform.localScale);
+        if (cc != null) cc.enabled = true;
+        CompleteRespawnServerRpc(token);
+    }
+    [ServerRpc]
+    private void CompleteRespawnServerRpc(int token)
+    {
+        if (!respawnPending || token != respawnToken || !IsDead.Value) return;
+        respawnPending = false;
+        ResetTimedProtection();
+        _drainAccumulator = 0;
+        CurrentHealth.Value = maxHealth;
+        IsDead.Value = false;
+    }
     private void HandleLocalRespawn()
     {
-        if (_ui != null)
-        {
-            _ui.HideDefeat();
-            _ui.SetHealth(CurrentHealth.Value, maxHealth);
-        }
-
-        CharacterController cc = GetComponent<CharacterController>();
-
-        if (cc != null)
-            cc.enabled = false;
-
-        transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
-
-        if (cc != null)
-            cc.enabled = true;
-
-        PlayerInput pi = GetComponent<PlayerInput>();
-
-        if (pi != null)
-            pi.enabled = true;
-
-        if (_movement != null)
-        {
-            _movement.enabled = true;
-            _movement.StartPlaying();
-        }
-
-        Debug.Log("[RESPAWN] Local player respawned.");
+        if (_ui != null) { _ui.HideDefeat(); _ui.SetHealth(maxHealth,maxHealth); }
+        else PauseUI.Instance?.Defeat(false);
+        var pi=GetComponent<PlayerInput>(); if(pi!=null)pi.enabled=true;
+        if(_movement!=null){_movement.enabled=true;_movement.ResumeAfterRespawn();}
     }
 
     private void HandleLocalDeath()
@@ -457,6 +469,7 @@ public class PlayerHealth : NetworkBehaviour
 
         if (_ui != null)
             _ui.ShowDefeat();
+        else PauseUI.Instance?.Defeat(true);
     }
 
     // =====================================
@@ -465,7 +478,7 @@ public class PlayerHealth : NetworkBehaviour
 
     private void HandleDebugKeys()
     {
-        if (!enableDebugKeys || !IsOwner || Keyboard.current == null)
+        if (!enableDebugKeys || !IsOwner || Keyboard.current == null || PauseUI.IsPaused || GameManager.Instance == null || GameManager.Instance.CurrentState.Value != GameState.Playing)
             return;
 
         // H = Damage

@@ -69,14 +69,17 @@ public class HealthUI : MonoBehaviour
             healthRoot.SetActive(false);
     }
 
+    public void RequestRespawn() => RespawnClicked?.Invoke();
+
     public void ShowDefeat()
     {
-        if (defeatPanel != null)
-            defeatPanel.SetActive(true);
+        if (PauseUI.Instance != null) { PauseUI.Instance.Defeat(true); return; }
+        if (defeatPanel != null) defeatPanel.SetActive(true);
     }
 
     public void HideDefeat()
     {
+        PauseUI.Instance?.Defeat(false);
         if (defeatPanel != null)
             defeatPanel.SetActive(false);
     }

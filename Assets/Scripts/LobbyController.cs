@@ -10,6 +10,12 @@ public class LobbyController : MonoBehaviour
     [SerializeField] private LobbyUI lobbyUI;
     [SerializeField] private RelayManager relayManager;
 
+#if UNITY_EDITOR
+    [Header("Editor Testing")]
+    [Tooltip("Host starts the game alone in the Unity Editor. Disable before Play to test Relay co-op.")]
+    [SerializeField] private bool playSoloInEditor = true;
+#endif
+
     private NetworkManager nm;
 
     private bool isBusy;
@@ -72,7 +78,7 @@ public class LobbyController : MonoBehaviour
             !isBusy &&
             isRelaySession &&
             nm != null &&
-            nm.IsHost &&
+            nm.IsHost && nm.ConnectedClientsIds.Count == 2 &&
             GameManager.Instance != null;
 
         lobbyUI.SetStartInteractable(canStart);
@@ -123,6 +129,15 @@ public class LobbyController : MonoBehaviour
             return;
         }
 
+#if UNITY_EDITOR
+        // Start the already-running local host without requiring Relay or player two.
+        if (playSoloInEditor && !isRelaySession)
+        {
+            StartSoloInEditor();
+            return;
+        }
+#endif
+
         if (!relayInitialized)
         {
             lobbyUI.SetStatus("Relay is not ready");
@@ -168,6 +183,39 @@ public class LobbyController : MonoBehaviour
             isBusy = false;
         }
     }
+
+#if UNITY_EDITOR
+    private void StartSoloInEditor()
+    {
+        if (nm == null)
+        {
+            lobbyUI.SetStatus("NetworkManager missing");
+            return;
+        }
+
+        if (!nm.IsListening && !nm.ShutdownInProgress)
+            StartLocalHost();
+
+        var game = GameManager.Instance;
+        if (!nm.IsHost || nm.ConnectedClientsIds.Count != 1 ||
+            game == null || !game.IsSpawned || !game.IsServer)
+        {
+            lobbyUI.SetStatus("Local host not ready - retry");
+            return;
+        }
+
+        if (game.CurrentState.Value != GameState.Lobby)
+        {
+            lobbyUI.SetStatus("Game already started");
+            return;
+        }
+
+        // Server-side state transition invokes the same OnGameStarted event
+        // used by normal co-op, including menu dismissal and player activation.
+        game.CurrentState.Value = GameState.Playing;
+        Debug.Log("[LobbyController] Started solo Editor test.");
+    }
+#endif
 
     private async void OnJoinClicked()
     {
@@ -270,7 +318,7 @@ public class LobbyController : MonoBehaviour
         if (isBusy || !isRelaySession)
             return;
 
-        if (!nm.IsHost)
+        if (!nm.IsHost || nm.ConnectedClientsIds.Count != 2)
             return;
 
         if (GameManager.Instance == null)

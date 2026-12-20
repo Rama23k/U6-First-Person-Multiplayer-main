@@ -12,6 +12,8 @@ public class LobbyUI : MonoBehaviour
     public event Action LeaveClicked;
     public event Action QuitClicked;
 
+    private VisualElement _root;
+    public static bool OpenCoopNext;
     private Button _hostBtn;
     private Button _joinBtn;
     private Button _startBtn;
@@ -34,6 +36,18 @@ public class LobbyUI : MonoBehaviour
         VisualElement root =
             GetComponent<UIDocument>().rootVisualElement;
 
+        _root = root;
+        OOBViews.Bind(root,"play-btn",()=>ScreenTo("coop-screen"));
+        OOBViews.Bind(root,"settings-btn",()=>{OOBViews.RefreshSettings(root); ScreenTo("settings-screen");});
+        OOBViews.Bind(root,"info-btn",()=>ScreenTo("info-screen"));
+        OOBViews.Bind(root,"coop-back",()=>ScreenTo("main-screen"));
+        OOBViews.Bind(root,"settings-back",()=>{GameSettings.Save();ScreenTo("main-screen");});
+        OOBViews.Bind(root,"info-back",()=>ScreenTo("main-screen"));
+        OOBViews.Bind(root,"advanced-btn",()=>{OOBViews.Advanced(root);ScreenTo("advanced-screen");});
+        OOBViews.Bind(root,"advanced-back",()=>{GameSettings.Save();ScreenTo("settings-screen");});
+        OOBViews.SetupSettings(root);
+        GameSettings.ApplyAll();
+        ScreenTo(OpenCoopNext ? "coop-screen" : "main-screen"); OpenCoopNext=false;
         _hostBtn = root.Q<Button>("host-btn");
         _joinBtn = root.Q<Button>("join-btn");
         _startBtn = root.Q<Button>("start-btn");
@@ -68,6 +82,8 @@ public class LobbyUI : MonoBehaviour
         SetIdle();
     }
 
+    private void ScreenTo(string screen) { foreach (string name in new[]{"main-screen","coop-screen","settings-screen","info-screen","advanced-screen"}) OOBViews.Show(_root.Q(name),name==screen); }
+
     private void OnDestroy()
     {
         if (_hostBtn != null)
@@ -91,31 +107,37 @@ public class LobbyUI : MonoBehaviour
 
     private void OnHost()
     {
+        OOBMenuAudio.Click();
         HostClicked?.Invoke();
     }
 
     private void OnJoin()
     {
+        OOBMenuAudio.Click();
         JoinClicked?.Invoke();
     }
 
     private void OnStart()
     {
+        OOBMenuAudio.Click();
         StartClicked?.Invoke();
     }
 
     private void OnLeave()
     {
+        OOBMenuAudio.Click();
         LeaveClicked?.Invoke();
     }
 
     private void OnQuit()
     {
+        OOBMenuAudio.Click();
         QuitClicked?.Invoke();
     }
 
     private void CopyCode()
     {
+        OOBMenuAudio.Click();
         if (!string.IsNullOrEmpty(_hostCode))
             GUIUtility.systemCopyBuffer = _hostCode;
     }
@@ -135,6 +157,7 @@ public class LobbyUI : MonoBehaviour
     public void SetIdle()
     {
         _hostCode = "";
+        if (_root != null) _root.Q<Button>("coop-back")?.SetEnabled(true);
 
         Show(_hostBtn);
         Show(_joinBtn);
@@ -155,6 +178,8 @@ public class LobbyUI : MonoBehaviour
     public void SetHosting(string code)
     {
         _hostCode = code;
+        if (_statusLabel != null) _statusLabel.style.top=620;
+        _root?.Q<Button>("coop-back")?.SetEnabled(false);
 
         Show(_hostBtn);
         Show(_startBtn);
@@ -176,6 +201,7 @@ public class LobbyUI : MonoBehaviour
 
     public void SetClient()
     {
+        _root?.Q<Button>("coop-back")?.SetEnabled(false);
         Show(_leaveBtn);
         Show(_quitBtn);
 
